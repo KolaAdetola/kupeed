@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, MessageCircle, Shield } from "lucide-react";
@@ -11,7 +12,9 @@ import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
 import { Composer } from "./composer";
 import { MessageBubble } from "./message-bubble";
 import { snippetOf } from "./quote";
+import { usePose } from "@/lib/motion";
 import { SafetySheet } from "./safety-sheet";
+import { TypingDots } from "@/components/typing-dots";
 import { useChat } from "./use-chat";
 
 const c = copy.chat;
@@ -21,6 +24,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
   const router = useRouter();
   const chat = useChat(matchId);
   const { match, messages, me } = chat;
+  const { pose } = usePose();
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
 
@@ -42,7 +46,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
     } else if (stickToBottom.current || messages[messages.length - 1]?.sender_id === me) {
       el.scrollTop = el.scrollHeight;
     }
-  }, [messages, me]);
+  }, [messages, me, chat.peerTyping]);
 
   const leave = () => router.replace("/matches");
 
@@ -180,6 +184,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                     reactions={chat.reactions.filter((r) => r.message_id === m.id)}
                     showTime={endsGroup}
                     seen={m.id === lastMineId && lastMine?.read_at != null}
+                    popIn={!chat.settledIds.has(m.id)}
                     quoted={chat.findQuoted(m.reply_to)}
                     onReact={(slug) => chat.toggleReaction(m.id, slug)}
                     onReply={() => setReplyTo(m)}
@@ -189,8 +194,24 @@ export function ChatRoom({ matchId }: { matchId: string }) {
               })}
             </ul>
           )}
+
+          <AnimatePresence>
+            {chat.peerTyping && (
+              <motion.div
+                key="typing"
+                initial={{ opacity: 0, ...pose({ scale: 0.9, y: 6 }, { scale: 1, y: 0 }) }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, ...pose({ scale: 0.9 }, { scale: 1 }) }}
+                transition={{ duration: 0.16 }}
+                style={{ transformOrigin: "bottom left" }}
+              >
+                <TypingDots name={match.other.first_name} />
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
         <Composer
+          onTyping={chat.notifyTyping}
           trayOpenByDefault={messages.length === 0}
           onSendText={withReply((body: string, reply) => chat.sendMessage(body, reply))}
           onSendSticker={withReply((slug: string, reply) => chat.sendStickerMessage(slug, reply))}

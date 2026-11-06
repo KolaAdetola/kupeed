@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { motion } from "motion/react";
 import { Reply } from "lucide-react";
 import { REACTIONS, copy, findSticker, type ChatMessage, type ChatReaction } from "@campus/shared";
+import { usePose } from "@/lib/motion";
 import { cx } from "@/components/ui";
 import { QuoteChip } from "./quote";
 
@@ -28,6 +30,7 @@ export function MessageBubble({
   meId,
   showTime,
   seen,
+  popIn,
   onReact,
   onReply,
   onJump,
@@ -41,10 +44,13 @@ export function MessageBubble({
   meId: string;
   showTime: boolean;
   seen: boolean;
+  /** A message that just arrived (not history): it pops in. History appears without animating. */
+  popIn: boolean;
   onReact: (sticker: string) => void;
   onReply: () => void;
   onJump: (id: string) => void;
 }) {
+  const { pose } = usePose();
   const [open, setOpen] = useState(false);
   const [dx, setDx] = useState(0);
 
@@ -162,6 +168,12 @@ export function MessageBubble({
         <Reply className="size-5" />
       </span>
 
+      <motion.div
+        initial={popIn ? { opacity: 0, ...pose({ scale: 0.88, y: 8 }, { scale: 1, y: 0 }) } : false}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.2, ease: [0.2, 0.9, 0.3, 1.15] }}
+        style={{ transformOrigin: mine ? "bottom right" : "bottom left" }}
+      >
       <div
         style={{ transform: `translateX(${dx}px)` }}
         className={cx("flex flex-col gap-1", mine ? "items-end" : "items-start", dx === 0 && "transition-transform")}
@@ -283,6 +295,7 @@ export function MessageBubble({
           </span>
         )}
       </div>
+      </motion.div>
     </li>
   );
 }

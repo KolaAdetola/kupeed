@@ -27,7 +27,7 @@ export function PreviewSheet({ userId, onClose }: { userId: string; onClose: () 
     <BottomSheet title={c.previewTitle} onClose={onClose}>
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted">{c.previewNote}</p>
-        {failed ? <ErrorNote>{c.previewFailed}</ErrorNote> : !card ? <Spinner /> : <MatchCard profile={card} preview />}
+        {failed ? <ErrorNote>{c.previewFailed}</ErrorNote> : !card ? <Spinner /> : <MatchCard profile={card} />}
       </div>
     </BottomSheet>
   );

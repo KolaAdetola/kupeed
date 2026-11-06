@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, MessageCircle, Shield, User } from "lucide-react";
+import { transitionTypesFor } from "@/lib/tab-transitions";
 import { cx } from "@/components/ui";
 
 const TABS = [
@@ -27,6 +28,8 @@ function TabNav({ path }: { path: string }) {
   return (
     <nav
       aria-label="Main"
+      // Named, so the bar holds still while the page behind it slides (see globals.css).
+      style={{ viewTransitionName: "tab-bar" }}
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-4 rounded-[28px] bg-card p-2 shadow-lifted"
     >
       {TABS.map(({ href, label, icon: Icon }) => {
@@ -35,6 +38,7 @@ function TabNav({ path }: { path: string }) {
           <Link
             key={href}
             href={href}
+            transitionTypes={transitionTypesFor(path, href)}
             aria-current={active ? "page" : undefined}
             className={cx(
               "flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-[20px] text-xs",

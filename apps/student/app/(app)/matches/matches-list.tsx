@@ -7,7 +7,8 @@ import { getMyMatches, type MatchSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { Character } from "@/components/illustrations";
-import { ErrorNote, Spinner, cx } from "@/components/ui";
+import { MatchesSkeleton } from "@/components/skeletons";
+import { ErrorNote, cx } from "@/components/ui";
 
 function timeAgo(iso: string) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -29,7 +30,7 @@ export function MatchesList() {
   const thumbs = useSignedUrls((matches ?? []).map((m) => m.other.photos[0]?.thumb ?? m.other.photos[0]?.path));
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
-  if (!matches) return <Spinner label="Loading matches" />;
+  if (!matches) return <MatchesSkeleton />;
 
   const fresh = matches.filter((m) => m.is_new);
   const chats = matches.filter((m) => !m.is_new);

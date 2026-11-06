@@ -83,7 +83,7 @@ export const copy = {
     seeMore: 'See more',
   },
   match: {
-    title: 'It’s a match!',
+    title: `${APP_NAME} struck!`,
     body: (name: string) => `You and ${name} both said yes.`,
     sayHi: 'Say hi',
     keepBrowsing: 'Keep browsing',
@@ -194,6 +194,7 @@ export const copy = {
     sendFailed: 'Your message didn’t send. Please try again.',
     endedWhileSending: 'This conversation has ended, so your message wasn’t sent.',
     seen: 'Seen',
+    typing: (name: string) => `${name} is typing`,
     from: { me: 'You', them: (name: string) => name },
     tray: {
       open: 'Stickers and conversation starters',

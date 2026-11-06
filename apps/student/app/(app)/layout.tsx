@@ -3,7 +3,9 @@ import { TabBar, TabBarFallback } from "@/components/tab-bar";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="mx-auto min-h-dvh max-w-md px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32">
+    <div // overflow-clip: a card flying off the edge (or fanned cards poking out) must never make the page scroll or
+    // grow a scrollbar, which would shrink the layout mid-animation. The fixed tab bar is unaffected.
+    className="mx-auto min-h-dvh max-w-md overflow-clip px-5 pt-[max(1.5rem,env(safe-area-inset-top))] pb-32">
       {children}
       <Suspense fallback={<TabBarFallback />}>
         <TabBar />

@@ -175,7 +175,7 @@ async function newMatch(id: string): Promise<Outcome> {
     const other = to === match.user_a ? match.user_b : match.user_a;
     const name = await firstName(other);
     const r = await notify([to], "notify_new_match", {
-      title: "It’s a match!",
+      title: "Kupeed struck!",
       body: name ? `You and ${name} both said yes.` : "You both said yes.",
       url: `/matches/${id}`,
       tag: `match-${id}`,

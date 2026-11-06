@@ -85,6 +85,12 @@ Until step 5 is done, the database does nothing about notifications and chat is 
 
 **What reaches who:** a switch in Me → Notifications decides each kind per student (`user_settings`). Banned accounts get nothing. A device the browser reports as gone (uninstalled, permission removed) is deleted from `push_tokens` automatically.
 
+## Typing indicator
+
+The chat's three-dot "typing" indicator travels on a **private Realtime broadcast channel** named `typing:<match id>`: nothing is stored and no message text is ever sent on it. Run `migrations/20261108000000_typing_realtime.sql` to allow it. The policies let only the two people in an active match join their own channel, using the same `is_match_member()` check the chat already relies on.
+
+It is optional. Without the migration, joining the channel is refused, the dots never appear, and chat works exactly as before.
+
 ## Scheduled jobs (pg_cron, UTC)
 
 | Job | When | What it does |

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import { APP_NAME } from "@campus/shared";
+import { MotionProvider } from "@/components/motion-provider";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import "./globals.css";
 
@@ -39,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${fredoka.variable} ${jakarta.variable} h-full antialiased`}>
       <body className="min-h-full bg-surface text-ink">
-        {children}
+        <MotionProvider>{children}</MotionProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

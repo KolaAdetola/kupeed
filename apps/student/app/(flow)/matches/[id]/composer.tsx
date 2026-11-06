@@ -20,6 +20,7 @@ export function Composer({
   trayOpenByDefault,
   reply,
   onCancelReply,
+  onTyping,
 }: {
   onSendText: (body: string) => Promise<SendProblem | null>;
   onSendSticker: (slug: string) => Promise<SendProblem | null>;
@@ -28,6 +29,8 @@ export function Composer({
   /** The message being answered, shown above the text box. */
   reply: { author: string; snippet: string } | null;
   onCancelReply: () => void;
+  /** Called as they type, so the other person can see the "typing…" dots. */
+  onTyping?: () => void;
 }) {
   const [text, setText] = useState("");
   const [tray, setTray] = useState(trayOpenByDefault);
@@ -153,7 +156,10 @@ export function Composer({
             maxLength={MESSAGE_MAX_LENGTH}
             value={text}
             placeholder={c.inputPlaceholder}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value);
+              if (e.target.value) onTyping?.();
+            }}
             onKeyDown={(e) => {
               // Enter sends, Shift+Enter adds a new line.
               if (e.key === "Enter" && !e.shiftKey) submit(e);

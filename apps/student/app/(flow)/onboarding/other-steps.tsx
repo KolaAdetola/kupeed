@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import { Lock, Plus, X } from "lucide-react";
 import {
   MAX_INTERESTS,
@@ -85,15 +86,20 @@ export function StickersStep({ draft, catalog, onChange }: StepProps) {
           const on = picked.has(t.id);
           return (
             <li key={t.id}>
-              <button
+              {/* Picking a sticker gives it a quick wobble. `initial={false}` keeps ones that were already picked still on load. */}
+              <motion.button
                 type="button"
                 aria-pressed={on}
                 disabled={!on && full}
                 onClick={() => toggle(t.id)}
-                className={cx("rounded-xl transition-transform active:scale-95 disabled:opacity-40", on && "ring-4 ring-indigo dark:ring-ink")}
+                initial={false}
+                animate={on ? { rotate: [0, -7, 6, -3, 0], scale: [1, 1.1, 1] } : { rotate: 0, scale: 1 }}
+                whileTap={{ scale: 0.94 }}
+                transition={{ duration: 0.28 }}
+                className={cx("rounded-xl disabled:opacity-40", on && "ring-4 ring-indigo dark:ring-ink")}
               >
                 <Sticker label={t.label} index={i} muted={!on} />
-              </button>
+              </motion.button>
             </li>
           );
         })}

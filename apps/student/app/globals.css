@@ -18,3 +18,98 @@ body {
   outline-offset: 2px;
   border-radius: 8px;
 }
+
+/* =====================================================================
+ * Motion layer. Rules: animate only transform and opacity, keep UI
+ * transitions under 300ms, and honour prefers-reduced-motion.
+ * Component animations use `motion`; the ambient loops below are plain CSS.
+ * Nothing here is used on the safety, report or verification screens.
+ * ===================================================================== */
+
+/* Skeleton shimmer: a highlight sliding across (transform only). */
+:root { --shimmer-highlight: rgb(255 255 255 / 0.65); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --shimmer-highlight: rgb(255 255 255 / 0.07); }
+}
+:root[data-theme="dark"] { --shimmer-highlight: rgb(255 255 255 / 0.07); }
+
+@keyframes shimmer {
+  to { transform: translateX(100%); }
+}
+.shimmer { position: relative; overflow: hidden; }
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, var(--shimmer-highlight), transparent);
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+/* Sparkles around the verified badge. */
+@keyframes twinkle {
+  0%, 100% { opacity: 0; transform: scale(0.4) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(45deg); }
+}
+.twinkle { animation: twinkle 1.6s ease-in-out infinite; }
+
+/* The three-dot "typing" indicator. */
+@keyframes typing-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+.typing-dot { animation: typing-dot 1.1s ease-in-out infinite; }
+
+/* ---- View Transitions: tab to tab ----------------------------------------
+ * Only links that carry a transition type animate (see TabBar). Anything else, such
+ * as the Safety tab, has no type and so no animation. Tabs are siblings, so the slide
+ * is small and quick: a hint of direction, not a page turn.
+ * (The browser animates the size of the card in "See more"; that part is its own.) */
+::view-transition { pointer-events: none; }
+
+/* The browser's built-in whole-page cross-fade is off. A view transition starts whenever a tab page
+ * mounts, so without this, coming back from Safety would fade for 250ms. Only the named animations
+ * below play, and they only play for navigations tagged with a type. */
+::view-transition-group(root),
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; }
+
+@keyframes vt-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes vt-slide { from { translate: var(--slide-offset); } to { translate: 0; } }
+
+::view-transition-old(.tab-forward) {
+  --slide-offset: -28px;
+  animation: 110ms ease-in both vt-fade reverse, 200ms ease-in-out both vt-slide reverse;
+}
+::view-transition-new(.tab-forward) {
+  --slide-offset: 28px;
+  animation: 150ms ease-out 70ms both vt-fade, 200ms ease-in-out both vt-slide;
+}
+::view-transition-old(.tab-back) {
+  --slide-offset: 28px;
+  animation: 110ms ease-in both vt-fade reverse, 200ms ease-in-out both vt-slide reverse;
+}
+::view-transition-new(.tab-back) {
+  --slide-offset: -28px;
+  animation: 150ms ease-out 70ms both vt-fade, 200ms ease-in-out both vt-slide;
+}
+
+/* The tab bar stays put while the page behind it changes. */
+::view-transition-group(tab-bar) { animation: none; z-index: 100; }
+::view-transition-old(tab-bar) { display: none; }
+::view-transition-new(tab-bar) { animation: none; }
+
+/* A card opening into the full profile, in place. */
+::view-transition-group(.profile-morph) {
+  animation-duration: 240ms;
+  animation-timing-function: ease-in-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Keep a quick fade, drop the movement. */
+  ::view-transition-old(.tab-forward), ::view-transition-old(.tab-back) { animation: 100ms ease-in both vt-fade reverse; }
+  ::view-transition-new(.tab-forward), ::view-transition-new(.tab-back) { animation: 100ms ease-out both vt-fade; }
+  ::view-transition-group(.profile-morph) { animation-duration: 0.01ms; }
+  .shimmer::after { animation: none; opacity: 0; }
+  .twinkle { animation: none; opacity: 0; }
+}

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { startTransition, useCallback, useEffect, useState, ViewTransition } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "motion/react";
 import { MessageCircle } from "lucide-react";
 import {
   copy,
@@ -13,16 +14,61 @@ import {
   type VerificationStatus,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { MatchCard } from "@/components/match-card";
+import { sleep, usePose } from "@/lib/motion";
+import { DecisionBar, ProfileArticle } from "@/components/match-card";
 import { MatchCelebration } from "@/components/match-celebration";
-import { GrassScene } from "@/components/illustrations";
-import { ErrorNote, Spinner, VerificationPill, buttonClass, cx } from "@/components/ui";
+import { FeedSkeleton } from "@/components/skeletons";
+import { GrassScene, Heart } from "@/components/illustrations";
+import { ErrorNote, VerificationPill, buttonClass, cx } from "@/components/ui";
+
+/**
+ * How a card arrives and leaves. All under 300ms; with "reduce motion" on, only the opacity
+ * part plays (see MotionProvider), so it fades instead of flying.
+ *  - fan:   the very first card of a session fans in from slightly off-angle
+ *  - exit:  Interested sends it right, Pass drops it down
+ */
+function makeCardVariants(reduce: boolean, pose: <A, B>(start: A, rest: B) => A | B) {
+  return {
+    fan: { opacity: 0, ...pose({ y: 36, rotate: -7, scale: 0.9 }, { y: 0, rotate: 0, scale: 1 }) },
+    enter: { opacity: 0, ...pose({ y: 18, scale: 0.94 }, { y: 0, scale: 1 }) },
+    center: { opacity: 1, y: 0, x: 0, rotate: 0, scale: 1, transition: { duration: reduce ? 0.15 : 0.26 } },
+    exit: (decision: Decision | null) =>
+      reduce
+        ? { opacity: 0, transition: { duration: 0.15 } } // fades where it is: no flying, no tilting
+        : decision === "interested"
+          ? { x: 480, rotate: 12, opacity: 0, transition: { duration: 0.22, ease: "easeIn" as const } }
+          : { y: 480, rotate: -3, opacity: 0, transition: { duration: 0.22, ease: "easeIn" as const } },
+  };
+}
+
+/** The stamp that lands on a card the moment you say Interested, just before it flies off. */
+function HeartStamp() {
+  const { pose } = usePose();
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-10 grid place-items-center"
+      initial={{ opacity: 0, ...pose({ scale: 2.2, rotate: -26 }, { scale: 1, rotate: -12 }) }}
+      animate={{ opacity: 1, scale: 1, rotate: -12 }}
+      transition={{ duration: 0.14 }}
+    >
+      <Heart className="size-32 drop-shadow-xl" />
+    </motion.div>
+  );
+}
 
 export function TodayFeed() {
+  const { reduce, pose } = usePose();
+  const cardVariants = makeCardVariants(reduce, pose);
   const [feed, setFeed] = useState<DailyFeed | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [match, setMatch] = useState<DecisionResult | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  /** Which way the current card is leaving. The exit animation reads it. */
+  const [leaving, setLeaving] = useState<Decision | null>(null);
+  /** True until the first decision: the cards fan in only once, on first load. */
+  const [fanIn, setFanIn] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -38,29 +84,36 @@ export function TodayFeed() {
   }, [load]);
 
   async function decide(decision: Decision) {
-    if (!feed || feed.state === "not_eligible") return;
+    if (!feed || feed.state === "not_eligible" || busy) return;
     const card = feed.cards[0];
     setBusy(true);
     setError(null);
+    setFanIn(false);
+    setLeaving(decision); // the heart stamp shows now, and tells the exit animation which way to go
+    const startedAt = performance.now();
     try {
       const result = await recordDecision(getSupabase(), card.profile.user_id, decision);
+      await sleep(Math.max(0, 150 - (performance.now() - startedAt))); // let the stamp land before the card leaves
       if (result.matched) setMatch(result);
       const cards = feed.cards.slice(1);
+      setExpanded(false);
       setFeed({ ...feed, cards, remaining: cards.length, state: cards.length ? "ready" : "caught_up" });
     } catch (e) {
       setError((e as Error).message);
+      setLeaving(null); // it didn't go through: the card stays, so drop the stamp
     } finally {
       setBusy(false);
     }
   }
 
   if (error && !feed) return <ErrorNote>{error}</ErrorNote>;
-  if (!feed) return <Spinner label="Loading today's people" />;
+  if (!feed) return <FeedSkeleton />;
 
   if (feed.state === "not_eligible") return <NotEligible status={feed.verification_status} />;
 
   const card = feed.cards[0];
   const seen = feed.total - feed.remaining;
+  const peeks = Math.min(Math.max(feed.remaining - 1, 0), 2); // cards waiting behind the top one
 
   return (
     <>
@@ -80,13 +133,47 @@ export function TodayFeed() {
       {error && <ErrorNote>{error}</ErrorNote>}
 
       {card ? (
-        <MatchCard
-          key={card.suggestion_id}
-          profile={card.profile}
-          busy={busy}
-          onInterested={() => decide("interested")}
-          onPass={() => decide("pass")}
-        />
+        <div className="flex flex-col gap-5">
+          <div className="relative isolate">
+            {/* The cards waiting behind this one, fanned out. They fan in once, on first load. */}
+            {Array.from({ length: peeks }).map((_, i) => (
+              <motion.div
+                key={`peek-${i}`}
+                aria-hidden
+                className="absolute inset-0 -z-10 rounded-[32px] bg-card shadow-soft ring-1 ring-line"
+                initial={{ opacity: 0, ...pose({ scale: 0.9, rotate: 0, y: 0 }, { scale: 1 - (i + 1) * 0.04, rotate: (i % 2 ? 1 : -1) * (i + 1) * 3.5, y: (i + 1) * 10 }) }}
+                animate={{ opacity: 1 - i * 0.3, scale: 1 - (i + 1) * 0.04, rotate: (i % 2 ? 1 : -1) * (i + 1) * 3.5, y: (i + 1) * 10 }}
+                transition={{ delay: 0.12 + i * 0.08, duration: 0.28 }}
+              />
+            ))}
+
+            <AnimatePresence mode="wait" custom={leaving} onExitComplete={() => setLeaving(null)}>
+              <motion.div
+                key={card.suggestion_id}
+                custom={leaving}
+                variants={cardVariants}
+                initial={fanIn ? "fan" : "enter"}
+                animate="center"
+                exit="exit"
+                className="relative"
+              >
+                {/* Opening "See more" is a view transition: the card grows into the full profile in place. */}
+                <ViewTransition name={`profile-${card.profile.user_id}`} default="none" update="profile-morph">
+                  <ProfileArticle profile={card.profile} expanded={expanded} />
+                </ViewTransition>
+                {leaving === "interested" && <HeartStamp />}
+              </motion.div>
+            </AnimatePresence>
+          </div>
+
+          <DecisionBar
+            busy={busy}
+            expanded={expanded}
+            onToggle={() => startTransition(() => setExpanded((v) => !v))}
+            onPass={() => decide("pass")}
+            onInterested={() => decide("interested")}
+          />
+        </div>
       ) : (
         <CaughtUp />
       )}
@@ -99,8 +186,14 @@ export function TodayFeed() {
 }
 
 function CaughtUp() {
+  const { pose } = usePose();
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
+    <motion.div
+      className="flex flex-col items-center gap-4 text-center"
+      initial={{ opacity: 0, ...pose({ y: 12 }, { y: 0 }) }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.15, duration: 0.26 }}
+    >
       <GrassScene />
       <h2 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{copy.today.caughtUp}</h2>
       <p className="text-muted">{copy.today.caughtUpBody}</p>
@@ -110,7 +203,7 @@ function CaughtUp() {
         </span>
         <span className="font-bold">Check your chats</span>
       </Link>
-    </div>
+    </motion.div>
   );
 }
 

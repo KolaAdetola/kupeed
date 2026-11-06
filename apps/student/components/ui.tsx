@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { BadgeCheck, Clock, ShieldAlert } from "lucide-react";
 import type { VerificationStatus } from "@campus/shared";
+import { Sparkle } from "@/components/illustrations";
 
 export function cx(...parts: (string | false | null | undefined)[]) {
   return parts.filter(Boolean).join(" ");
@@ -43,12 +44,20 @@ export function VerifiedBadge({ bounce = false, label = "Verified student" }: { 
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full bg-card py-1 pr-3 pl-1 text-xs font-bold text-ink shadow-soft",
+        "relative inline-flex items-center gap-1.5 rounded-full bg-card py-1 pr-3 pl-1 text-xs font-bold text-ink shadow-soft",
         bounce && "animate-badge-bounce",
       )}
     >
       <BadgeCheck aria-hidden className="size-5 fill-mint text-ink-fixed" />
       {label}
+      {/* Sparkles twinkle around a badge that's being celebrated (plain CSS, transform and opacity). */}
+      {bounce && (
+        <>
+          <Sparkle className="twinkle absolute -top-2 -right-1.5 size-3.5" />
+          <Sparkle className="twinkle absolute -bottom-1.5 left-4 size-2.5 [animation-delay:0.55s]" />
+          <Sparkle className="twinkle absolute -top-1.5 left-1 size-2.5 [animation-delay:1.05s]" />
+        </>
+      )}
     </span>
   );
 }

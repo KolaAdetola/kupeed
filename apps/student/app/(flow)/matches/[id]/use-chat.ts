@@ -19,6 +19,7 @@ import {
   type ConversationStarter,
   type MatchSummary,
 } from "@campus/shared";
+import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
 
 export type ChatStatus = "loading" | "ready" | "ended" | "error";
@@ -46,6 +47,10 @@ export function useChat(matchId: string) {
   const [loadingMore, setLoadingMore] = useState(false);
   // Messages that are quoted by a reply but sit before the loaded page. null = looked, couldn't be found.
   const [quoted, setQuoted] = useState<Record<string, ChatMessage | null>>({});
+  // Messages that were already there when the chat opened (or were loaded as older history).
+  // Only messages NOT in here are new arrivals, and only those get the pop-in animation.
+  const [settledIds, setSettledIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [peerTyping, setPeerTyping] = useState(false);
 
   const meRef = useRef<string | null>(null);
   const knownIds = useRef<Set<string>>(new Set());
@@ -100,6 +105,7 @@ export function useChat(matchId: string) {
 
       const page = await loadMessages(sb, matchId);
       setMessages(page);
+      setSettledIds(new Set(page.map((m) => m.id)));
       setHasMore(page.length === CHAT_PAGE_SIZE);
       setReactions(await loadReactions(sb, page.map((m) => m.id)));
       setStatus("ready");
@@ -124,7 +130,10 @@ export function useChat(matchId: string) {
       .on("postgres_changes", { event: "INSERT", ...msgFilter }, (p) => {
         const m = p.new as ChatMessage;
         setMessages((cur) => merge(cur, [m]));
-        if (m.sender_id !== meRef.current) markSeen();
+        if (m.sender_id !== meRef.current) {
+          setPeerTyping(false); // their message arrived, so they're no longer typing it
+          markSeen();
+        }
       })
       .on("postgres_changes", { event: "UPDATE", ...msgFilter }, (p) => {
         setMessages((cur) => merge(cur, [p.new as ChatMessage])); // read receipts
@@ -163,6 +172,53 @@ export function useChat(matchId: string) {
     };
   }, [matchId, markSeen]);
 
+  // "Typing…" is a private broadcast channel: nothing is stored, and no message text is ever sent on it.
+  // It only works once the typing policies in 20261108000000_typing_realtime.sql are applied; until
+  // then joining the channel simply fails and the indicator never shows, with chat unaffected.
+  const typingChannel = useRef<RealtimeChannel | null>(null);
+  const typingReady = useRef(false);
+  const lastTypingSent = useRef(0);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    let cancelled = false;
+    let hideTimer: number | undefined;
+
+    (async () => {
+      await sb.realtime.setAuth().catch(() => {}); // private channels are authorised with the signed-in session
+      if (cancelled) return;
+      const channel = sb
+        .channel(`typing:${matchId}`, { config: { private: true, broadcast: { self: false } } })
+        .on("broadcast", { event: "typing" }, (p) => {
+          if (p.payload?.from === meRef.current) return;
+          setPeerTyping(true);
+          window.clearTimeout(hideTimer);
+          hideTimer = window.setTimeout(() => setPeerTyping(false), 3500); // no news for a moment = they stopped
+        })
+        .subscribe((status) => {
+          typingReady.current = status === "SUBSCRIBED";
+        });
+      typingChannel.current = channel;
+    })();
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(hideTimer);
+      typingReady.current = false;
+      const channel = typingChannel.current;
+      typingChannel.current = null;
+      if (channel) sb.removeChannel(channel);
+    };
+  }, [matchId]);
+
+  /** Tells the other person we're typing. Sent at most every 2.5 seconds, and only if the channel is up. */
+  const notifyTyping = useCallback(() => {
+    const now = Date.now();
+    if (!typingReady.current || now - lastTypingSent.current < 2500) return;
+    lastTypingSent.current = now;
+    typingChannel.current?.send({ type: "broadcast", event: "typing", payload: { from: meRef.current } });
+  }, []);
+
   const loadEarlier = useCallback(async () => {
     const oldest = messages[0]?.created_at;
     if (!oldest || loadingMore) return;
@@ -171,6 +227,7 @@ export function useChat(matchId: string) {
       const sb = getSupabase();
       const page = await loadMessages(sb, matchId, oldest);
       setMessages((cur) => merge(cur, page));
+      setSettledIds((cur) => new Set([...cur, ...page.map((m) => m.id)])); // older history doesn't pop in
       setHasMore(page.length === CHAT_PAGE_SIZE);
       const more = await loadReactions(sb, page.map((m) => m.id));
       setReactions((cur) => [...cur.filter((r) => !more.some((x) => sameReaction(x, r))), ...more]);
@@ -232,6 +289,9 @@ export function useChat(matchId: string) {
     me,
     match,
     messages,
+    settledIds,
+    peerTyping,
+    notifyTyping,
     reactions,
     findQuoted,
     hasMore,

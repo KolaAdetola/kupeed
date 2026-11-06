@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { AUTH_COOKIE_NAME } from "./cookie";
 
 /** Pages a signed-out visitor may see. Everything else needs a session. */
-const PUBLIC_PATHS = ["/welcome", "/sign-in", "/sign-up", "/forgot-password", "/offline", "/chatcheck"]; // TEMP-CHATCHECK
+const PUBLIC_PATHS = ["/welcome", "/sign-in", "/sign-up", "/forgot-password", "/offline"];
 /**
  * Pages a signed-in student shouldn't land on. /forgot-password is deliberately NOT here: the code
  * in the reset flow signs them in before they've chosen their new password, and bouncing them
