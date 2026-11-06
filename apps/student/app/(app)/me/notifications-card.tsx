@@ -111,7 +111,7 @@ export function NotificationsCard({ userId }: { userId: string }) {
   } else {
     body = (
       <div className="flex flex-col gap-3">
-        <p className="text-sm font-semibold text-mint-deep">{c.on}</p>
+        <p className="text-sm font-semibold text-mint-text">{c.on}</p>
         {settings && (
           <fieldset className="flex flex-col">
             <legend className="mb-1 text-xs font-bold tracking-wider text-muted uppercase">{c.kindsTitle}</legend>
@@ -129,7 +129,7 @@ export function NotificationsCard({ userId }: { userId: string }) {
                   aria-checked={settings[key]}
                   aria-labelledby={`${key}-label`}
                   onClick={() => toggle(key)}
-                  className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", settings[key] ? "bg-mint" : "bg-line")}
+                  className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", settings[key] ? "bg-mint" : "bg-outline")}
                 >
                   <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", settings[key] ? "left-6" : "left-1")} />
                 </button>

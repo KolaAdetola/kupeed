@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { Reply } from "lucide-react";
 import { REACTIONS, copy, findSticker, type ChatMessage, type ChatReaction } from "@campus/shared";
 import { cx } from "@/components/ui";
@@ -11,6 +11,9 @@ const c = copy.chat;
 /** How far a bubble follows the finger, and how far counts as "reply". */
 const MAX_DRAG = 72;
 const REPLY_AT = 56;
+/** Hold this long, without moving, to open reactions. Moving further than the tolerance cancels it (that's a swipe or a scroll). */
+const LONG_PRESS_MS = 450;
+const MOVE_TOLERANCE = 10;
 
 function timeOf(iso: string) {
   return new Date(iso).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
@@ -45,15 +48,34 @@ export function MessageBubble({
   const [open, setOpen] = useState(false);
   const [dx, setDx] = useState(0);
 
+  const rowRef = useRef<HTMLLIElement>(null);
+
   // Swipe-to-reply. Only a clearly horizontal, rightward drag counts, so scrolling still works.
   const drag = useRef<{ x: number; y: number; active: boolean } | null>(null);
   const dxRef = useRef(0);
-  const swiped = useRef(false);
+  // The click a browser fires when a swipe or long press ends must not count as a tap.
+  // A short time window (not a flag) so it can never get stuck and swallow a later keyboard press.
+  const ignoreClickUntil = useRef(0);
+
+  // Long-press for reactions.
+  const pressTimer = useRef<number | undefined>(undefined);
+  const longPressed = useRef(false);
+  const clearPress = () => window.clearTimeout(pressTimer.current);
 
   function onPointerDown(e: PointerEvent<HTMLLIElement>) {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     drag.current = { x: e.clientX, y: e.clientY, active: false };
-    swiped.current = false;
+    longPressed.current = false;
+    clearPress();
+    // Only a press on the bubble itself counts, not on the reaction chips or the quote above it.
+    if ((e.target as HTMLElement).closest("[data-bubble]")) {
+      pressTimer.current = window.setTimeout(() => {
+        longPressed.current = true;
+        drag.current = null; // it's a press now, not the start of a swipe
+        setOpen(true);
+        navigator.vibrate?.(12); // a small buzz where the phone supports it
+      }, LONG_PRESS_MS);
+    }
   }
 
   function onPointerMove(e: PointerEvent<HTMLLIElement>) {
@@ -61,6 +83,7 @@ export function MessageBubble({
     if (!d) return;
     const mx = e.clientX - d.x;
     const my = e.clientY - d.y;
+    if (Math.hypot(mx, my) > MOVE_TOLERANCE) clearPress(); // moving means swipe or scroll, not a hold
     if (!d.active) {
       if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
         drag.current = null; // they're scrolling
@@ -78,15 +101,37 @@ export function MessageBubble({
   }
 
   function endDrag() {
+    clearPress();
     const d = drag.current;
     drag.current = null;
     if (d?.active) {
-      swiped.current = true; // so the tap that ends a swipe doesn't also open the menu
+      ignoreClickUntil.current = performance.now() + 400;
       if (dxRef.current >= REPLY_AT) onReply();
+    } else if (longPressed.current) {
+      ignoreClickUntil.current = performance.now() + 400;
     }
+    longPressed.current = false;
     dxRef.current = 0;
     setDx(0);
   }
+
+  // While the menu is open, a tap anywhere else (or Escape) closes it.
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: globalThis.PointerEvent) => {
+      if (!rowRef.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", away);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("pointerdown", away);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  // Don't leave a timer running if the message goes away mid-press.
+  useEffect(() => () => window.clearTimeout(pressTimer.current), []);
 
   const isSticker = message.kind === "sticker";
   const sticker = isSticker ? findSticker(message.sticker) : undefined;
@@ -98,11 +143,14 @@ export function MessageBubble({
 
   return (
     <li
+      ref={rowRef}
       id={`msg-${message.id}`}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
+      // A mouse isn't tracked once it leaves the row (a finger is), so leaving must also cancel a hold.
+      onPointerLeave={clearPress}
       className="relative touch-pan-y rounded-2xl transition-shadow"
     >
       {/* The reply arrow that appears as you drag. */}
@@ -122,16 +170,24 @@ export function MessageBubble({
 
         <button
           type="button"
+          data-bubble
           aria-expanded={open}
-          onClick={() => {
-            if (swiped.current) {
-              swiped.current = false;
-              return;
-            }
-            setOpen((o) => !o);
+          onClick={(e) => {
+            if (performance.now() < ignoreClickUntil.current) return; // the end of a swipe or long press
+            // A real mouse or touch tap does nothing (it's a long-press that opens reactions), but
+            // keyboard Enter/Space and screen-reader activation arrive with detail 0: those can't
+            // long-press, so for them activating the bubble toggles the menu.
+            if (e.detail === 0) setOpen((o) => !o);
+            else if (open) setOpen(false);
+          }}
+          onContextMenu={(e) => {
+            // Right-click on desktop; also what some phones fire at the end of a long press.
+            e.preventDefault();
+            setOpen(true);
           }}
           className={cx(
-            "relative max-w-[82%] text-left wrap-break-word whitespace-pre-wrap",
+            // select-none + no iOS callout: a long press must open reactions, not start selecting text.
+            "relative max-w-[82%] text-left wrap-break-word whitespace-pre-wrap select-none [-webkit-touch-callout:none]",
             isSticker
               ? "text-6xl leading-none"
               : cx(

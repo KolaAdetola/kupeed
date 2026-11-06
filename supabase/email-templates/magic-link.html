@@ -1,0 +1,9 @@
+<!-- Supabase → Authentication → Email Templates → "Magic Link"
+     Subject:  Your Kupeed admin sign-in code: {{ .Token }}
+     Only the admin dashboard uses this one now: moderators still sign in with a code. -->
+<div style="font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 440px; margin: 0 auto; padding: 24px; color: #1e1b4b;">
+  <p style="margin: 0 0 16px; font-size: 16px;">Your Kupeed sign-in code:</p>
+  <p style="margin: 0 0 16px; font-size: 32px; font-weight: 700; letter-spacing: 6px;">{{ .Token }}</p>
+  <p style="margin: 0 0 8px; font-size: 14px; color: #5e5a8c;">Enter it to sign in. It works for one hour.</p>
+  <p style="margin: 0; font-size: 14px; color: #5e5a8c;">If you didn't ask for this, ignore this email.</p>
+</div>

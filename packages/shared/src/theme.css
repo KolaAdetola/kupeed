@@ -12,7 +12,9 @@
   --card: #ffffff;
   --ink: #1e1b4b;          /* text on light */
   --muted: #5e5a8c;        /* secondary text, 6:1 on cream */
-  --line: #ebe4f3;
+  --line: #ebe4f3;         /* hairline dividers: deliberately subtle */
+  --outline: #8782bd;      /* border of an UNSELECTED option, an off switch: 3.3:1+ on card and cream */
+  --mint-text: #157a66;    /* mint used as text (5:1 on card) */
   --sunk: #f3f1fb;         /* inputs, tracks */
   --coral-text: #c2402d;   /* coral used as text/links (4.9:1) */
   --trust-surface: #2d2a6e;
@@ -25,6 +27,8 @@
     --ink: #fff8f0;
     --muted: #a9a6d6;
     --line: #2a2766;
+    --outline: #7773c0;      /* 3.8:1 on the dark card */
+    --mint-text: #5fdcc0;    /* 9:1 on the dark card */
     --sunk: #2a2766;
     --coral-text: #ff8a78;
     --trust-surface: #2a2766;
@@ -36,6 +40,8 @@
   --ink: #fff8f0;
   --muted: #a9a6d6;
   --line: #2a2766;
+  --outline: #7773c0;      /* 3.8:1 on the dark card */
+  --mint-text: #5fdcc0;    /* 9:1 on the dark card */
   --sunk: #2a2766;
   --coral-text: #ff8a78;
   --trust-surface: #2a2766;
@@ -65,6 +71,8 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-outline: var(--outline);
+  --color-mint-text: var(--mint-text);
   --color-sunk: var(--sunk);
   --color-coral-text: var(--coral-text);
   --color-trust: var(--trust-surface);

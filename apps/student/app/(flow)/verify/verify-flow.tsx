@@ -158,7 +158,7 @@ export function VerifyFlow() {
           className="font-bold text-coral-text underline underline-offset-4"
           onClick={async () => {
             await getSupabase().auth.signOut();
-            router.replace("/sign-in");
+            router.replace("/sign-up");
             router.refresh();
           }}
         >

@@ -13,7 +13,7 @@ supabase/
 1. Create the Supabase project and turn on **pg_cron** (Database → Extensions).
 2. `supabase link --project-ref <ref>` then `supabase db push`, and run `seed.sql` once.
 3. In `seed.sql`, replace the placeholders: the school email domain, the halls and the courses.
-4. Auth → Providers → Email: switch on **email OTP** (a 6-digit code instead of a magic link).
+4. Auth → Providers → Email: keep **Confirm email** on and set the minimum password length to 8. Then put `{{ .Token }}` in the **Confirm signup**, **Reset password** and **Magic Link** email templates so people get a 6-digit code instead of a link. (Students use a password; the code is only for confirming a new account and for resetting a password. Moderators sign in to the admin dashboard with a code.) Ready-made plain templates, with the subject line for each, are in `supabase/email-templates/`: paste each into its template. Short, link-free emails are far less likely to land in spam.
 5. Sign up with your own account, then make yourself the first admin:
    `insert into public.staff (user_id, role, display_name) values ('<your auth uid>', 'admin', 'Kola');`
 6. Generate types for the app and dashboard: `supabase gen types typescript --linked > types/supabase.ts`.

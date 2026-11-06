@@ -1,0 +1,10 @@
+<!-- Supabase → Authentication → Email Templates → "Confirm signup"
+     Subject:  Your Kupeed code: {{ .Token }}
+     Plain on purpose: no images and no links, which keeps it out of spam folders. -->
+<div style="font-family: -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; max-width: 440px; margin: 0 auto; padding: 24px; color: #1e1b4b;">
+  <p style="margin: 0 0 16px; font-size: 16px;">Hi, welcome to Kupeed.</p>
+  <p style="margin: 0 0 8px; font-size: 16px;">Your 6-digit code to confirm your email:</p>
+  <p style="margin: 0 0 16px; font-size: 32px; font-weight: 700; letter-spacing: 6px;">{{ .Token }}</p>
+  <p style="margin: 0 0 8px; font-size: 14px; color: #5e5a8c;">Enter it in the app to finish creating your account. It works for one hour, and you only need a code this once.</p>
+  <p style="margin: 0; font-size: 14px; color: #5e5a8c;">If you didn't try to join Kupeed, you can ignore this email. Nothing will happen.</p>
+</div>

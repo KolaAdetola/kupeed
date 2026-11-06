@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 import { Check } from "lucide-react";
 import { cx } from "@/components/ui";
 
@@ -59,7 +59,7 @@ export function Chip({
       onClick={onClick}
       className={cx(
         "font-display inline-flex min-h-12 items-center gap-2 rounded-full px-5 text-base font-semibold transition-transform active:scale-95 disabled:opacity-50",
-        selected ? "bg-indigo text-cream shadow-chunky-indigo" : "bg-card text-ink ring-2 ring-line",
+        selected ? "bg-indigo text-cream shadow-chunky-indigo" : "bg-card text-ink ring-2 ring-outline",
       )}
     >
       {selected && <Check aria-hidden className="size-4" />}
@@ -91,7 +91,7 @@ export function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", checked ? "bg-mint" : "bg-line")}
+        className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", checked ? "bg-mint" : "bg-outline")}
       >
         <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", checked ? "left-6" : "left-1")} />
       </button>
@@ -99,10 +99,15 @@ export function Toggle({
   );
 }
 
+/** Steps are full pages in onboarding (h1). Inside a bottom sheet they're a subsection, so they render h2. */
+export const HeadingLevel = createContext<"h1" | "h2">("h1");
+
 export function StepHeading({ title, body }: { title: string; body: string }) {
+  const level = use(HeadingLevel);
+  const style = "font-display text-3xl leading-tight font-bold text-indigo dark:text-ink";
   return (
     <div className="flex flex-col gap-2">
-      <h1 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{title}</h1>
+      {level === "h1" ? <h1 className={style}>{title}</h1> : <h2 className={style}>{title}</h2>}
       <p className="text-muted">{body}</p>
     </div>
   );

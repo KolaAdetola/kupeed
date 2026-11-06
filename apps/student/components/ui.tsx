@@ -79,8 +79,11 @@ export function Sticker({ label, index = 0, muted = false }: { label: string; in
   return (
     <span
       className={cx(
-        "font-display inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-semibold text-ink-fixed",
-        muted ? "bg-card text-ink ring-2 ring-line" : cx(STICKER_COLORS[index % 4], TILTS[index % 4]),
+        "font-display inline-flex items-center rounded-xl px-3 py-1.5 text-sm font-semibold",
+        // Coloured stickers sit on a fixed bright background, so they take the fixed dark ink.
+        // Muted (unselected) ones sit on the card, which changes with the theme, so they take the
+        // theme's own ink and a visible outline. Never both text colours on one element.
+        muted ? "bg-card text-ink ring-2 ring-outline" : cx("text-ink-fixed", STICKER_COLORS[index % 4], TILTS[index % 4]),
       )}
     >
       {label}

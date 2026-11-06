@@ -47,7 +47,7 @@ export function IntentStep({ draft, onChange }: StepProps) {
               onClick={() => onChange({ intent: key })}
               className={cx(
                 "flex min-h-20 flex-col items-start justify-center gap-0.5 rounded-3xl px-5 py-4 text-left transition-transform active:scale-[0.98]",
-                selected ? "bg-indigo text-cream shadow-chunky-indigo" : "bg-card text-ink shadow-soft ring-2 ring-line",
+                selected ? "bg-indigo text-cream shadow-chunky-indigo" : "bg-card text-ink shadow-soft ring-2 ring-outline",
               )}
             >
               <span className="font-display text-xl font-semibold">{intentLabels[key]}</span>

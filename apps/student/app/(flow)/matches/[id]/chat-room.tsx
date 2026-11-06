@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, MessageCircle, MoreVertical } from "lucide-react";
+import { ArrowLeft, BadgeCheck, MessageCircle, Shield } from "lucide-react";
 import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { Character } from "@/components/illustrations";
@@ -96,7 +96,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
               onClick={() => setSafetyOpen(true)}
               className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-indigo shadow-soft dark:text-ink"
             >
-              <MoreVertical aria-hidden className="size-5" />
+              <Shield aria-hidden className="size-5" />
             </button>
           )}
         </>

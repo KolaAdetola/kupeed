@@ -36,7 +36,7 @@ export default function WelcomePage() {
       </div>
 
       <div className="mt-auto flex flex-col gap-3">
-        <Link href="/sign-in" className={buttonClass("primary")}>
+        <Link href="/sign-up" className={buttonClass("primary")}>
           {copy.welcome.cta}
         </Link>
         <Link href="/sign-in" className={buttonClass("ghost", "h-12")}>

@@ -73,7 +73,7 @@ export function MePanel() {
       {error && <ErrorNote>{error}</ErrorNote>}
 
       <div className="overflow-hidden rounded-3xl bg-card shadow-soft">
-        <Link href="/onboarding" className={row}>
+        <Link href={me.onboarding_completed_at ? "/me/edit" : "/onboarding"} className={row}>
           <Pencil aria-hidden className="size-5 text-indigo dark:text-ink" />
           <span className="flex-1 font-bold">{me.onboarding_completed_at ? "Edit profile" : "Finish your profile"}</span>
           <ChevronRight aria-hidden className="size-5 text-muted" />
@@ -84,7 +84,7 @@ export function MePanel() {
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
         <div className={row}>
-          <PauseCircle aria-hidden className="size-5 text-coral-deep" />
+          <PauseCircle aria-hidden className="size-5 text-coral-text" />
           <span className="flex flex-1 flex-col">
             <span id="pause-label" className="font-bold">Pause my profile</span>
             <span className="text-xs text-muted">Exam season? We get it.</span>
@@ -95,7 +95,7 @@ export function MePanel() {
             aria-checked={me.is_paused}
             aria-labelledby="pause-label"
             onClick={togglePause}
-            className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", me.is_paused ? "bg-mint" : "bg-line")}
+            className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", me.is_paused ? "bg-mint" : "bg-outline")}
           >
             <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", me.is_paused ? "left-6" : "left-1")} />
           </button>

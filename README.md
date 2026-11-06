@@ -24,7 +24,7 @@ Stack: Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, Supabase, p
    - turn on pg_cron
    - run `supabase db push`, then run `seed.sql`
    - put the real school email domain, halls and courses into `seed.sql`
-3. **Email codes instead of magic links:** go to Auth → Email Templates → Magic Link and include `{{ .Token }}` in the template. Students then get a 6-digit code. (The code length is set under Auth → Providers → Email.)
+3. **Sign-in and emails:** students sign up with an email and a password, confirm the email once with a 6-digit code, then log in with the password (no code). In Auth → Providers → Email, keep **Confirm email** on and set the minimum password length to 8. In Auth → Email Templates, put `{{ .Token }}` (and remove `{{ .ConfirmationURL }}`) in **Confirm signup** and **Reset password**, so students get a code, not a link. Also in **Magic Link**, because the admin dashboard still signs moderators in with a code. Emails need your own SMTP (Auth → SMTP) before real students sign up.
 4. **Redirect URLs:** go to Auth → URL Configuration and add `http://localhost:3000`, `http://localhost:3001` and your Vercel URLs.
 5. **Environment:** copy `apps/student/.env.example` to `apps/student/.env.local`, and do the same for `apps/admin`. Fill in the project URL and the publishable key.
 6. **Make yourself an admin:** sign in once on the admin app, then run this in the SQL editor:

@@ -71,7 +71,7 @@ export function TodayFeed() {
         {feed.total > 0 && (
           <div className="mt-2 flex gap-1.5" aria-label={`Suggestion ${Math.min(seen + 1, feed.total)} of ${feed.total}`}>
             {Array.from({ length: feed.total }).map((_, i) => (
-              <span key={i} className={cx("h-1.5 flex-1 rounded-full", i <= seen ? "bg-coral" : "bg-line")} />
+              <span key={i} className={cx("h-1.5 flex-1 rounded-full", i <= seen ? "bg-coral" : "bg-outline")} />
             ))}
           </div>
         )}

@@ -10,20 +10,23 @@ import { Sticker, VerifiedBadge, cx } from "@/components/ui";
 type Props = {
   profile: ProfileCard;
   busy?: boolean;
-  onInterested: () => void;
-  onPass: () => void;
+  onInterested?: () => void;
+  onPass?: () => void;
+  /** Read-only: no Pass or Interested buttons, and everything expanded. Used to show someone their own card. */
+  preview?: boolean;
 };
 
 /** One curated suggestion: photo, basics, shared stickers, intent, one prompt. */
-export function MatchCard({ profile, busy, onInterested, onPass }: Props) {
-  const [expanded, setExpanded] = useState(false);
+export function MatchCard({ profile, busy, onInterested, onPass, preview = false }: Props) {
+  const [expanded, setExpanded] = useState(preview);
   const [photoIndex, setPhotoIndex] = useState(0);
   const urls = useSignedUrls(profile.photos.map((p) => p.path));
   const photo = profile.photos[photoIndex];
   const photoUrl = photo ? urls[photo.path] : undefined;
 
   const interests = profile.interests ?? [];
-  const shared = interests.filter((i) => i.shared);
+  // In a preview the viewer is the owner, so everything would be "in common" with themselves.
+  const shared = preview ? [] : interests.filter((i) => i.shared);
   const prompts = profile.prompts ?? [];
 
   return (
@@ -130,6 +133,7 @@ export function MatchCard({ profile, busy, onInterested, onPass }: Props) {
         </div>
       </article>
 
+      {!preview && (
       <div className="flex items-center justify-center gap-6">
         <button
           type="button"
@@ -158,6 +162,7 @@ export function MatchCard({ profile, busy, onInterested, onPass }: Props) {
           <Heart className="size-9" strokeWidth={2.4} />
         </button>
       </div>
+      )}
     </div>
   );
 }

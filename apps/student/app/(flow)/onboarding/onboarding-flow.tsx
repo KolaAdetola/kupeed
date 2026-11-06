@@ -53,14 +53,19 @@ export function OnboardingFlow() {
       const sb = getSupabase();
       const profile = await loadMyProfile(sb);
       const catalog = await loadOnboardingCatalog(sb, profile.campusId);
+      // Setup is finished: editing happens on its own screen, not in this wizard.
+      if (profile.completed) {
+        router.replace("/me/edit");
+        return;
+      }
       setLoaded({ profile, catalog });
       setDraft(profile);
-      // New students resume where they left off. Editing starts at the top.
-      setStep(profile.completed ? 0 : firstIncompleteStep(profile));
+      // Students resume where they left off.
+      setStep(firstIncompleteStep(profile));
     } catch {
       setLoadError(true);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
@@ -84,8 +89,6 @@ export function OnboardingFlow() {
   if (!loaded || !draft) return <Spinner />;
 
   const { catalog } = loaded;
-  const editing = loaded.profile.completed;
-  const birthDateLocked = editing && loaded.profile.birthDate !== "";
   const last = step === STEP_COUNT - 1;
   const ready = isStepComplete(step, draft);
   const patch = (p: Partial<MyProfile>) => setDraft((d) => (d ? { ...d, ...p } : d));
@@ -97,7 +100,7 @@ export function OnboardingFlow() {
       case 1:
         await saveBasics(sb, d.userId, {
           firstName: d.firstName,
-          birthDate: birthDateLocked ? null : d.birthDate,
+          birthDate: d.birthDate,
           gender: d.gender!,
           showMe: d.showMe,
           courseId: d.courseId!,
@@ -134,7 +137,7 @@ export function OnboardingFlow() {
       // The server checks everything again and tells us exactly what's missing.
       const res = await completeOnboarding(getSupabase());
       if (res.ok) {
-        const destination = editing ? "/me" : res.verification_status === "verified" ? "/today" : "/verify";
+        const destination = res.verification_status === "verified" ? "/today" : "/verify";
         router.replace(destination);
         router.refresh();
         return;
@@ -181,14 +184,14 @@ export function OnboardingFlow() {
             className="flex gap-1.5"
           >
             {Array.from({ length: STEP_COUNT }, (_, i) => (
-              <span key={i} className={cx("h-2 flex-1 rounded-full", i <= step ? "bg-coral" : "bg-line")} />
+              <span key={i} className={cx("h-2 flex-1 rounded-full", i <= step ? "bg-coral" : "bg-outline")} />
             ))}
           </div>
         </div>
       </div>
 
       {step === 0 && <PhotosStep userId={draft.userId} photos={draft.photos} onChange={(photos) => patch({ photos })} />}
-      {step === 1 && <BasicsStep draft={draft} catalog={catalog} birthDateLocked={birthDateLocked} onChange={patch} />}
+      {step === 1 && <BasicsStep draft={draft} catalog={catalog} birthDateLocked={false} onChange={patch} />}
       {step === 2 && <IntentStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 3 && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 4 && <PromptsStep draft={draft} catalog={catalog} onChange={patch} />}
@@ -197,7 +200,7 @@ export function OnboardingFlow() {
       <div className="sticky bottom-0 -mx-5 flex flex-col gap-3 bg-surface/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         {error && <ErrorNote>{error}</ErrorNote>}
         <Button onClick={next} disabled={busy || !ready}>
-          {busy ? c.saving : last ? (editing ? c.saveChanges : c.finish) : c.continue}
+          {busy ? c.saving : last ? c.finish : c.continue}
         </Button>
       </div>
     </div>
