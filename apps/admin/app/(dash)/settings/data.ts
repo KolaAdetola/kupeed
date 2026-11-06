@@ -1,0 +1,161 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { adminSearchUsers, adminCopy, type Severity, type StaffRole } from "@campus/shared";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Client = SupabaseClient<any, any, any>;
+
+function fail(error: { message: string; code?: string } | null) {
+  if (error) throw new Error(error.message);
+}
+
+export const formatWhen = (iso: string) => new Date(iso).toLocaleString("en-NG", { dateStyle: "medium", timeStyle: "short" });
+
+// ---- Verification rules (app_settings) -------------------------------------------
+
+/** Only the keys the database functions actually read, with sensible limits. */
+export const RULES = [
+  { key: "verification_sla_hours", min: 1, max: 168, fallback: 24 },
+  { key: "id_image_retention_days", min: 1, max: 30, fallback: 7 },
+  { key: "match_expiry_days", min: 1, max: 30, fallback: 7 },
+  { key: "daily_suggestions", min: 1, max: 10, fallback: 3 },
+] as const;
+export type RuleKey = (typeof RULES)[number]["key"];
+
+export async function loadRules(sb: Client): Promise<Record<RuleKey, number>> {
+  const { data, error } = await sb.from("app_settings").select("key, value").in("key", RULES.map((r) => r.key));
+  fail(error);
+  const stored = new Map((data ?? []).map((r: { key: string; value: unknown }) => [r.key, Number(r.value)]));
+  return Object.fromEntries(RULES.map((r) => [r.key, stored.get(r.key) ?? r.fallback])) as Record<RuleKey, number>;
+}
+
+export async function saveRule(sb: Client, key: RuleKey, value: number, staffId: string) {
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key, value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  fail(error);
+}
+
+// ---- Report categories -----------------------------------------------------------
+
+export type Category = {
+  id: number;
+  slug: string;
+  label: string;
+  default_severity: Severity;
+  page_on_call: boolean;
+  sort: number;
+  is_active: boolean;
+};
+
+export async function loadCategories(sb: Client): Promise<Category[]> {
+  const { data, error } = await sb
+    .from("report_categories")
+    .select("id, slug, label, default_severity, page_on_call, sort, is_active")
+    .order("sort");
+  fail(error);
+  return (data ?? []) as Category[];
+}
+
+export async function saveCategory(sb: Client, id: number, patch: Partial<Omit<Category, "id" | "slug" | "sort">>) {
+  const { error } = await sb.from("report_categories").update(patch).eq("id", id);
+  fail(error);
+}
+
+export async function addCategory(
+  sb: Client,
+  v: { slug: string; label: string; default_severity: Severity; page_on_call: boolean },
+  nextSort: number,
+) {
+  const { error } = await sb.from("report_categories").insert({ ...v, sort: nextSort });
+  if (error) {
+    // 23505 = unique violation on slug
+    throw new Error(error.code === "23505" ? adminCopy.settings.categories.slugTaken : error.message);
+  }
+}
+
+// ---- Announcements ---------------------------------------------------------------
+
+export type Announcement = {
+  id: string;
+  title: string;
+  body: string;
+  scheduled_for: string;
+  sent_at: string | null;
+  created_at: string;
+  creator: { display_name: string } | null;
+};
+
+export async function loadAnnouncements(sb: Client): Promise<Announcement[]> {
+  const { data, error } = await sb
+    .from("announcements")
+    .select("id, title, body, scheduled_for, sent_at, created_at, creator:staff!created_by(display_name)")
+    .order("created_at", { ascending: false })
+    .limit(50);
+  fail(error);
+  return (data ?? []) as unknown as Announcement[];
+}
+
+export async function loadCampuses(sb: Client) {
+  const { data, error } = await sb.from("campuses").select("id, name").eq("is_active", true).order("name");
+  fail(error);
+  return (data ?? []) as { id: string; name: string }[];
+}
+
+export async function createAnnouncement(
+  sb: Client,
+  v: { campusId: string; title: string; body: string; scheduledFor: string | null },
+  staffId: string,
+) {
+  const { error } = await sb.from("announcements").insert({
+    campus_id: v.campusId,
+    title: v.title.trim(),
+    body: v.body.trim(),
+    ...(v.scheduledFor ? { scheduled_for: v.scheduledFor } : {}),
+    created_by: staffId,
+  });
+  fail(error);
+}
+
+/** Only unsent announcements can go: once students have received one, it stays on record. */
+export async function deleteAnnouncement(sb: Client, id: string) {
+  const { error } = await sb.from("announcements").delete().eq("id", id).is("sent_at", null);
+  fail(error);
+}
+
+// ---- Team (staff) ----------------------------------------------------------------
+
+export type TeamMember = { user_id: string; role: StaffRole; display_name: string; is_active: boolean; created_at: string };
+
+export async function loadTeam(sb: Client): Promise<TeamMember[]> {
+  const { data, error } = await sb.from("staff").select("user_id, role, display_name, is_active, created_at").order("created_at");
+  fail(error);
+  return (data ?? []) as TeamMember[];
+}
+
+export async function saveMember(
+  sb: Client,
+  userId: string,
+  patch: Partial<Pick<TeamMember, "role" | "display_name" | "is_active">>,
+) {
+  const { error } = await sb.from("staff").update(patch).eq("user_id", userId);
+  fail(error);
+}
+
+/** Finds an existing account by email (staff can search users), then adds them to the team. */
+export async function addMember(
+  sb: Client,
+  v: { email: string; displayName: string; role: StaffRole },
+  team: TeamMember[],
+) {
+  const t = adminCopy.settings.team;
+  const email = v.email.trim().toLowerCase();
+  const matches = await adminSearchUsers(sb, { query: email, limit: 20 });
+  const person = matches.find((m) => m.email?.toLowerCase() === email || m.school_email?.toLowerCase() === email);
+  if (!person) throw new Error(t.notFound);
+  if (team.some((m) => m.user_id === person.user_id)) throw new Error(t.alreadyStaff);
+
+  const { error } = await sb
+    .from("staff")
+    .insert({ user_id: person.user_id, role: v.role, display_name: v.displayName.trim() });
+  fail(error);
+}

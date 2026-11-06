@@ -1,0 +1,298 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { RpcError } from './rpc';
+import { BUCKETS, compressImage, ownedPath } from './storage';
+import type { Gender, Intent, YearLevel } from './types';
+
+/**
+ * A student's OWN profile data, used by the onboarding screens.
+ * These are direct reads and writes on the student's own rows, which row-level
+ * security and column grants allow. Anyone else's profile goes through the
+ * RPCs in rpc.ts, never through here.
+ */
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Client = SupabaseClient<any, any, any>;
+
+export const MAX_PHOTOS = 6;
+export const MIN_PHOTOS = 2;
+export const MAX_INTERESTS = 8;
+export const MIN_PROMPTS = 2;
+export const MAX_PROMPTS = 3;
+export const PROMPT_MAX_LENGTH = 200;
+export const FIRST_NAME_MAX_LENGTH = 40;
+
+export interface MyPhoto {
+  id: string;
+  path: string;
+  thumb: string | null;
+  position: number;
+}
+
+export interface MyPrompt {
+  position: number;
+  questionId: number;
+  answer: string;
+}
+
+export interface MyProfile {
+  userId: string;
+  campusId: string | null;
+  completed: boolean;
+  firstName: string;
+  birthDate: string;
+  gender: Gender | null;
+  showMe: Gender[];
+  courseId: string | null;
+  yearLevel: YearLevel | null;
+  hallId: string | null;
+  showHall: boolean;
+  showYear: boolean;
+  intent: Intent | null;
+  photos: MyPhoto[];
+  interestIds: number[];
+  prompts: MyPrompt[];
+}
+
+export interface OnboardingCatalog {
+  courses: { id: string; name: string; faculty: string | null }[];
+  halls: { id: string; name: string }[];
+  interests: { id: number; slug: string; label: string; category: string | null }[];
+  questions: { id: number; text: string }[];
+}
+
+function fail(error: { message: string; code?: string; hint?: string | null } | null): void {
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+}
+
+/** Birth date that makes someone exactly 18 today, as YYYY-MM-DD. */
+export function latestAdultBirthDate(now = new Date()): string {
+  const d = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+// ---- Load ---------------------------------------------------------------
+
+export async function loadMyProfile(sb: Client): Promise<MyProfile> {
+  const { data: auth } = await sb.auth.getUser();
+  if (!auth.user) throw new RpcError('Please sign in again', '28000');
+  const uid = auth.user.id;
+
+  const [profile, priv, photos, interests, prompts] = await Promise.all([
+    sb
+      .from('profiles')
+      .select(
+        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, onboarding_completed_at',
+      )
+      .eq('id', uid)
+      .single(),
+    sb.from('profile_private').select('birth_date').eq('user_id', uid).single(),
+    sb
+      .from('profile_photos')
+      .select('id, storage_path, thumb_path, position')
+      .eq('user_id', uid)
+      .order('position'),
+    sb.from('profile_interests').select('interest_id').eq('user_id', uid),
+    sb.from('profile_prompts').select('position, question_id, answer').eq('user_id', uid).order('position'),
+  ]);
+  for (const r of [profile, priv, photos, interests, prompts]) fail(r.error);
+
+  const p = profile.data!;
+  return {
+    userId: uid,
+    campusId: p.campus_id,
+    completed: Boolean(p.onboarding_completed_at),
+    firstName: p.first_name ?? '',
+    birthDate: priv.data?.birth_date ?? '',
+    gender: p.gender,
+    showMe: p.show_me ?? [],
+    courseId: p.course_id,
+    yearLevel: p.year_level,
+    hallId: p.hall_id,
+    showHall: p.show_hall,
+    showYear: p.show_year,
+    intent: p.intent,
+    photos: (photos.data ?? []).map((x) => ({
+      id: x.id,
+      path: x.storage_path,
+      thumb: x.thumb_path,
+      position: x.position,
+    })),
+    interestIds: (interests.data ?? []).map((x) => x.interest_id),
+    prompts: (prompts.data ?? []).map((x) => ({
+      position: x.position,
+      questionId: x.question_id,
+      answer: x.answer,
+    })),
+  };
+}
+
+export async function loadOnboardingCatalog(sb: Client, campusId: string | null): Promise<OnboardingCatalog> {
+  const courses = campusId
+    ? sb.from('courses').select('id, name, faculty').eq('campus_id', campusId).order('name')
+    : Promise.resolve({ data: [], error: null });
+  const halls = campusId
+    ? sb.from('halls').select('id, name').eq('campus_id', campusId).order('name')
+    : Promise.resolve({ data: [], error: null });
+
+  const [c, h, i, q] = await Promise.all([
+    courses,
+    halls,
+    sb.from('interest_tags').select('id, slug, label, category').eq('is_active', true).order('sort'),
+    sb.from('prompt_questions').select('id, text').eq('is_active', true).order('sort'),
+  ]);
+  for (const r of [c, h, i, q]) fail(r.error);
+
+  return {
+    courses: c.data ?? [],
+    halls: h.data ?? [],
+    interests: i.data ?? [],
+    questions: q.data ?? [],
+  };
+}
+
+// ---- Save ---------------------------------------------------------------
+
+export async function saveBasics(
+  sb: Client,
+  userId: string,
+  v: {
+    firstName: string;
+    birthDate: string | null; // null = leave the stored birth date alone (locked after setup)
+    gender: Gender;
+    showMe: Gender[];
+    courseId: string;
+    yearLevel: YearLevel;
+  },
+) {
+  // Birth date first: the 18+ check lives in a database trigger.
+  if (v.birthDate) {
+    const { error } = await sb.from('profile_private').update({ birth_date: v.birthDate }).eq('user_id', userId);
+    fail(error);
+  }
+  const { error } = await sb
+    .from('profiles')
+    .update({
+      first_name: v.firstName.trim(),
+      gender: v.gender,
+      show_me: v.showMe,
+      course_id: v.courseId,
+      year_level: v.yearLevel,
+    })
+    .eq('id', userId);
+  fail(error);
+}
+
+export async function saveIntent(sb: Client, userId: string, intent: Intent) {
+  const { error } = await sb.from('profiles').update({ intent }).eq('id', userId);
+  fail(error);
+}
+
+export async function savePrivacy(
+  sb: Client,
+  userId: string,
+  v: { hallId: string | null; showHall: boolean; showYear: boolean },
+) {
+  const { error } = await sb
+    .from('profiles')
+    .update({ hall_id: v.hallId, show_hall: v.showHall, show_year: v.showYear })
+    .eq('id', userId);
+  fail(error);
+}
+
+/** Adds and removes only what changed. Removing first keeps us under the 8-sticker limit. */
+export async function saveInterests(sb: Client, userId: string, next: number[]) {
+  const { data, error } = await sb.from('profile_interests').select('interest_id').eq('user_id', userId);
+  fail(error);
+  const current = new Set((data ?? []).map((r) => r.interest_id as number));
+  const wanted = new Set(next);
+
+  const remove = [...current].filter((id) => !wanted.has(id));
+  const add = [...wanted].filter((id) => !current.has(id));
+
+  if (remove.length) {
+    const { error: e } = await sb.from('profile_interests').delete().eq('user_id', userId).in('interest_id', remove);
+    fail(e);
+  }
+  if (add.length) {
+    const { error: e } = await sb
+      .from('profile_interests')
+      .insert(add.map((interest_id) => ({ user_id: userId, interest_id })));
+    fail(e);
+  }
+}
+
+/** Replaces all prompts. A question can only appear once, so rewriting beats juggling positions. */
+export async function savePrompts(sb: Client, userId: string, prompts: MyPrompt[]) {
+  const { error: del } = await sb.from('profile_prompts').delete().eq('user_id', userId);
+  fail(del);
+  if (!prompts.length) return;
+  const { error } = await sb.from('profile_prompts').insert(
+    prompts.map((p, i) => ({
+      user_id: userId,
+      position: i + 1,
+      question_id: p.questionId,
+      answer: p.answer.trim(),
+    })),
+  );
+  fail(error);
+}
+
+// ---- Photos -------------------------------------------------------------
+
+/** Compresses on the phone (full size + small thumbnail), uploads both, then records the photo. */
+export async function addPhoto(sb: Client, userId: string, file: File, position: number): Promise<MyPhoto> {
+  const full = await compressImage(file, { maxEdge: 1080, quality: 0.72 });
+  const thumb = await compressImage(file, { maxEdge: 320, quality: 0.7 });
+  const path = ownedPath(userId, full.ext);
+  const thumbPath = ownedPath(userId, thumb.ext);
+
+  const bucket = sb.storage.from(BUCKETS.photos);
+  const up1 = await bucket.upload(path, full.blob, { contentType: full.blob.type, upsert: false });
+  fail(up1.error as { message: string } | null);
+  const up2 = await bucket.upload(thumbPath, thumb.blob, { contentType: thumb.blob.type, upsert: false });
+  if (up2.error) {
+    await bucket.remove([path]);
+    fail(up2.error as { message: string });
+  }
+
+  const { data, error } = await sb
+    .from('profile_photos')
+    .insert({
+      user_id: userId,
+      storage_path: path,
+      thumb_path: thumbPath,
+      position,
+      width: full.width,
+      height: full.height,
+    })
+    .select('id, storage_path, thumb_path, position')
+    .single();
+  if (error || !data) {
+    await bucket.remove([path, thumbPath]);
+    throw new RpcError(error?.message ?? 'Could not save the photo', error?.code, error?.hint ?? undefined);
+  }
+  return { id: data.id, path: data.storage_path, thumb: data.thumb_path, position: data.position };
+}
+
+/**
+ * Deletes a photo and closes the gap, so position 0 (the main photo, which the
+ * feed uses for thumbnails) always exists. Updates run in ascending order so the
+ * unique (user, position) constraint is never violated.
+ */
+export async function removePhoto(sb: Client, photo: MyPhoto, all: MyPhoto[]): Promise<MyPhoto[]> {
+  const { error } = await sb.from('profile_photos').delete().eq('id', photo.id);
+  fail(error);
+  await sb.storage.from(BUCKETS.photos).remove([photo.path, ...(photo.thumb ? [photo.thumb] : [])]);
+
+  const rest = all.filter((p) => p.id !== photo.id).sort((a, b) => a.position - b.position);
+  const packed: MyPhoto[] = [];
+  for (const [i, p] of rest.entries()) {
+    if (p.position !== i) {
+      const { error: e } = await sb.from('profile_photos').update({ position: i }).eq('id', p.id);
+      fail(e);
+    }
+    packed.push({ ...p, position: i });
+  }
+  return packed;
+}

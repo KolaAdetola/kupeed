@@ -1,0 +1,42 @@
+@import "tailwindcss";
+@import "@campus/shared/theme.css";
+
+/*
+ * shadcn/ui variables mapped onto the brand tokens, so any component you
+ * add later with `pnpm dlx shadcn@latest add <name>` matches the dashboard.
+ */
+@theme inline {
+  --color-background: var(--surface);
+  --color-foreground: var(--ink);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--ink);
+  --color-primary: #2d2a6e;
+  --color-primary-foreground: #fff8f0;
+  --color-secondary: var(--sunk);
+  --color-secondary-foreground: var(--ink);
+  --color-accent: #ffe3dd;
+  --color-accent-foreground: #1e1b4b;
+  --color-muted-foreground: var(--muted);
+  --color-destructive: #c2402d;
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: #ff6b57;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+}
+
+html {
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-coral);
+  outline-offset: 2px;
+}

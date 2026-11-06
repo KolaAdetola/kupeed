@@ -1,0 +1,159 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type {
+  AdminOverview,
+  AdminUserDetail,
+  AdminUserRow,
+  DailyFeed,
+  Decision,
+  DecisionResult,
+  MatchSummary,
+  MyVerification,
+  OnboardingResult,
+  ProfileCard,
+  ReportResult,
+  ReportSource,
+  UserAction,
+  UserFilter,
+} from './types';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Client = SupabaseClient<any, any, any>;
+
+/** Error with the Postgres code, so screens can show friendly microcopy. */
+export class RpcError extends Error {
+  constructor(message: string, public code?: string, public hint?: string) {
+    super(message);
+    this.name = 'RpcError';
+  }
+}
+
+async function call<T>(sb: Client, fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+  return data as T;
+}
+
+// ---- Student app -------------------------------------------------------------
+
+export const completeOnboarding = (sb: Client) => call<OnboardingResult>(sb, 'complete_onboarding');
+
+export const submitIdVerification = (sb: Client, path: string) =>
+  call<string>(sb, 'submit_id_verification', { p_id_image_path: path });
+
+export const getMyVerification = (sb: Client) => call<MyVerification | null>(sb, 'get_my_verification');
+
+export const getDailyFeed = (sb: Client) => call<DailyFeed>(sb, 'get_daily_feed');
+
+export const getProfileCard = (sb: Client, userId: string) =>
+  call<ProfileCard>(sb, 'get_profile_card', { p_target: userId });
+
+export const recordDecision = (sb: Client, userId: string, decision: Decision) =>
+  call<DecisionResult>(sb, 'record_decision', { p_target: userId, p_decision: decision });
+
+export const getMyMatches = (sb: Client) => call<MatchSummary[]>(sb, 'get_my_matches');
+
+export const markRead = (sb: Client, matchId: string) => call<number>(sb, 'mark_read', { p_match: matchId });
+
+export const unmatch = (sb: Client, matchId: string) => call<void>(sb, 'unmatch', { p_match: matchId });
+
+export const blockUser = (sb: Client, userId: string) => call<void>(sb, 'block_user', { p_target: userId });
+
+export const submitReport = (
+  sb: Client,
+  args: {
+    reportedId: string;
+    categoryId: number;
+    source: ReportSource;
+    matchId?: string | null;
+    details?: string | null;
+    includeChat?: boolean;
+    alsoBlock?: boolean;
+  },
+) =>
+  call<ReportResult>(sb, 'submit_report', {
+    p_reported: args.reportedId,
+    p_category_id: args.categoryId,
+    p_source: args.source,
+    p_match_id: args.matchId ?? null,
+    p_details: args.details ?? null,
+    p_include_chat: args.includeChat ?? true,
+    p_also_block: args.alsoBlock ?? true,
+  });
+
+// ---- Admin dashboard ---------------------------------------------------------
+
+export const isStaff = (sb: Client) => call<boolean>(sb, 'is_staff');
+
+export const adminOverview = (sb: Client, days = 30) => call<AdminOverview>(sb, 'admin_overview', { p_days: days });
+
+export const reviewVerification = (
+  sb: Client,
+  requestId: string,
+  decision: 'approve' | 'reject' | 'reupload',
+  reason?: string,
+  note?: string,
+) =>
+  call<{ ok: boolean; status: string }>(sb, 'review_verification', {
+    p_request: requestId,
+    p_decision: decision,
+    p_reason: reason ?? null,
+    p_note: note ?? null,
+  });
+
+export const moderateReport = (
+  sb: Client,
+  reportId: string,
+  action: 'dismiss' | 'warn' | 'suspend' | 'ban',
+  note: string,
+  days?: number,
+  notifyReporter = true,
+) =>
+  call<{ ok: boolean; status: string }>(sb, 'moderate_report', {
+    p_report: reportId,
+    p_action: action,
+    p_note: note,
+    p_days: days ?? null,
+    p_notify_reporter: notifyReporter,
+  });
+
+/** Assigns a report to a moderator (yourself when staffId is omitted) and moves it to "in review". */
+export const assignReport = (sb: Client, reportId: string, staffId?: string) =>
+  call<void>(sb, 'assign_report', { p_report: reportId, p_staff: staffId ?? null });
+
+export const adminSearchUsers = (
+  sb: Client,
+  opts: { query?: string; filter?: UserFilter; limit?: number; offset?: number } = {},
+) =>
+  call<AdminUserRow[]>(sb, 'admin_search_users', {
+    p_query: opts.query?.trim() || null,
+    p_filter: opts.filter ?? 'all',
+    p_limit: opts.limit ?? 50,
+    p_offset: opts.offset ?? 0,
+  });
+
+export const adminUserDetail = (sb: Client, userId: string) =>
+  call<AdminUserDetail | null>(sb, 'admin_user_detail', { p_user: userId });
+
+/** note | warn | suspend | unsuspend | ban | unban. Ban and unban need an admin or safety lead. */
+export const moderateUser = (
+  sb: Client,
+  userId: string,
+  action: UserAction,
+  note: string,
+  opts: { days?: number; reportId?: string } = {},
+) =>
+  call<{ ok: boolean; action: UserAction; ends_at: string | null }>(sb, 'moderate_user', {
+    p_user: userId,
+    p_action: action,
+    p_note: note,
+    p_days: opts.days ?? null,
+    p_report: opts.reportId ?? null,
+  });
+
+/** Hides a profile photo (status → rejected) and tells the student why. */
+export const adminRemovePhoto = (sb: Client, photoId: string, note: string) =>
+  call<void>(sb, 'remove_photo', { p_photo: photoId, p_note: note });
+
+/** Hides someone from you (and you from them). Also ends any active match. They're never told. */
+export const hideUser = (sb: Client, userId: string, label?: string) =>
+  call<void>(sb, 'hide_user', { p_target: userId, p_label: label ?? null });

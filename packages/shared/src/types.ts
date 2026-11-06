@@ -1,0 +1,211 @@
+/**
+ * Shapes returned by the database RPCs (see supabase/migrations).
+ * Replace/extend with generated types once the project is linked:
+ *   pnpm db:types   → packages/shared/src/database.types.ts
+ */
+
+export type VerificationStatus =
+  | 'unverified'
+  | 'pending'
+  | 'verified'
+  | 'rejected'
+  | 'reupload_requested';
+export type VerificationMethod = 'school_email' | 'student_id';
+export type AccountStatus = 'active' | 'suspended' | 'banned';
+export type Intent = 'relationship' | 'getting_to_know' | 'friendship_first';
+export type Gender = 'woman' | 'man';
+export type YearLevel = '100L' | '200L' | '300L' | '400L' | '500L' | 'PG';
+export type Decision = 'interested' | 'pass';
+export type ReportSource = 'profile' | 'chat';
+export type ReportStatus = 'open' | 'in_review' | 'resolved' | 'dismissed';
+export type Severity = 'low' | 'medium' | 'high';
+export type StaffRole = 'admin' | 'safety_lead' | 'moderator' | 'verifier';
+
+export interface Photo {
+  path: string;
+  thumb: string | null;
+  w: number | null;
+  h: number | null;
+}
+
+export interface ProfileCard {
+  user_id: string;
+  first_name: string;
+  age: number;
+  course: string | null;
+  year_level: YearLevel | null; // null when hidden by the owner
+  hall: string | null; // null unless the owner shows it
+  intent: Intent;
+  verified: boolean;
+  photos: Photo[];
+  interests: { slug: string; label: string; shared: boolean }[] | null;
+  prompts: { question: string; answer: string }[] | null;
+}
+
+export interface FeedCard {
+  suggestion_id: string;
+  rank: number;
+  reasons: { shared_interests: number; same_intent: boolean; same_course: boolean };
+  profile: ProfileCard;
+}
+
+export type DailyFeed =
+  | {
+      state: 'ready' | 'caught_up';
+      for_date: string;
+      total: number;
+      remaining: number;
+      cards: FeedCard[];
+    }
+  | { state: 'not_eligible'; verification_status: VerificationStatus; cards: [] };
+
+export interface DecisionResult {
+  matched: boolean;
+  match_id: string | null;
+  other: ProfileCard | null;
+}
+
+export interface MatchSummary {
+  match_id: string;
+  created_at: string;
+  last_message_at: string | null;
+  is_new: boolean;
+  other: ProfileCard;
+  last_message: {
+    kind: 'text' | 'sticker' | 'starter';
+    body: string | null;
+    sticker: string | null;
+    from_me: boolean;
+    created_at: string;
+  } | null;
+  unread: number;
+}
+
+export interface MyVerification {
+  status: VerificationStatus;
+  method: VerificationMethod | null;
+  verified_at: string | null;
+  latest_request: {
+    status: 'pending' | 'approved' | 'rejected' | 'reupload_requested';
+    reject_reason: string | null;
+    submitted_at: string;
+    reviewed_at: string | null;
+  } | null;
+  review_target_hours: number;
+}
+
+export type OnboardingResult =
+  | { ok: true; verification_status: VerificationStatus }
+  | { ok: false; missing: string[] };
+
+export interface ReportResult {
+  report_id: string;
+  ref: number;
+  blocked: boolean;
+}
+
+// ---- Admin ---------------------------------------------------------------
+
+export interface AdminOverview {
+  verified_users: number;
+  verified_last_7d: number;
+  pending_verifications: number;
+  pending_over_sla: number;
+  reports_24h: number;
+  open_reports: number;
+  high_open: number;
+  high_unassigned: number;
+  oldest_high_unassigned_at: string | null;
+  repeat_offenders: number;
+  active_chats_7d: number;
+  matches_per_day: number;
+  signups_series: { date: string; signups: number; verified: number }[];
+  reports_weekly: { week: string; high: number; medium: number; low: number }[];
+}
+
+export interface VerificationQueueItem {
+  id: string;
+  user_id: string;
+  method: VerificationMethod;
+  id_image_path: string | null;
+  created_at: string;
+  profile: {
+    first_name: string | null;
+    year_level: YearLevel | null;
+    course: { name: string } | null;
+  } | null;
+}
+
+export type UserFilter = 'all' | 'has_reports' | 'suspended' | 'banned' | 'unverified' | 'pending';
+export type UserAction = 'note' | 'warn' | 'suspend' | 'unsuspend' | 'ban' | 'unban';
+
+/** One row of admin_search_users(). Contains email addresses, so staff screens only. */
+export interface AdminUserRow {
+  user_id: string;
+  first_name: string | null;
+  course: string | null;
+  year_level: YearLevel | null;
+  verification_status: VerificationStatus;
+  account_status: AccountStatus;
+  suspended_until: string | null;
+  reports: number;
+  email: string | null;
+  school_email: string | null;
+  joined_at: string;
+  last_active_at: string | null;
+}
+
+/** admin_user_detail(). `profile` is the student's own card plus staff-only fields. */
+export interface AdminUserDetail {
+  profile: {
+    user_id: string;
+    first_name: string | null;
+    age: number | null;
+    course: string | null;
+    intent: Intent | null;
+    verified: boolean;
+    interests: { slug: string; label: string }[] | null;
+    prompts: { question: string; answer: string }[] | null;
+    verification_status: VerificationStatus;
+    verification_method: VerificationMethod | null;
+    account_status: AccountStatus;
+    suspended_until: string | null;
+    is_paused: boolean;
+    joined_at: string;
+    last_active_at: string | null;
+    school_email: string | null;
+    hall: string | null;
+  };
+  activity_30d: {
+    matches: number;
+    chats_active: number;
+    reports_received: number;
+    reports_filed: number;
+    times_blocked: number;
+  };
+  moderation_history: {
+    action: string;
+    by: string | null;
+    note: string;
+    ends_at: string | null;
+    report_ref: number | null;
+    at: string;
+  }[];
+  reports: {
+    id: string;
+    ref: number;
+    reason: string;
+    severity: Severity;
+    status: ReportStatus;
+    resolution: string | null;
+    at: string;
+  }[];
+  verification_requests: {
+    id: string;
+    method: VerificationMethod;
+    status: 'pending' | 'approved' | 'rejected' | 'reupload_requested';
+    reject_reason: string | null;
+    submitted_at: string;
+    reviewed_at: string | null;
+  }[];
+}

@@ -1,0 +1,191 @@
+"use client";
+
+import { useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, BadgeCheck, MessageCircle, MoreVertical } from "lucide-react";
+import { copy } from "@campus/shared";
+import { useSignedUrls } from "@/lib/use-signed-urls";
+import { Character } from "@/components/illustrations";
+import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
+import { Composer } from "./composer";
+import { MessageBubble } from "./message-bubble";
+import { SafetySheet } from "./safety-sheet";
+import { useChat } from "./use-chat";
+
+const c = copy.chat;
+const GROUP_GAP_MS = 5 * 60 * 1000;
+
+export function ChatRoom({ matchId }: { matchId: string }) {
+  const router = useRouter();
+  const chat = useChat(matchId);
+  const { match, messages, me } = chat;
+  const [safetyOpen, setSafetyOpen] = useState(false);
+
+  const photo = match?.other.photos[0];
+  const urls = useSignedUrls([photo?.thumb ?? photo?.path]);
+  const avatarSrc = photo ? urls[photo.thumb ?? photo.path] : undefined;
+
+  // Keep the newest message in view, unless the student has scrolled up to read older ones.
+  const listRef = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
+  const restoreFrom = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    if (restoreFrom.current !== null) {
+      el.scrollTop = el.scrollHeight - restoreFrom.current; // keep the same message under the thumb
+      restoreFrom.current = null;
+    } else if (stickToBottom.current || messages[messages.length - 1]?.sender_id === me) {
+      el.scrollTop = el.scrollHeight;
+    }
+  }, [messages, me]);
+
+  const leave = () => router.replace("/matches");
+
+  const header = (
+    <header className="flex items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
+      <Link
+        href="/matches"
+        aria-label={c.back}
+        className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-indigo shadow-soft dark:text-ink"
+      >
+        <ArrowLeft aria-hidden className="size-5" />
+      </Link>
+      {match && (
+        <>
+          <span className="flex size-12 shrink-0 items-end justify-center overflow-hidden rounded-full bg-sunny">
+            {avatarSrc ? (
+              // Signed URLs change hourly, so plain <img> beats the image optimiser here.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={avatarSrc} alt="" className="size-full object-cover" />
+            ) : (
+              <Character body="#2EC4A6" skin="#C68B5E" className="h-[90%]" />
+            )}
+          </span>
+          <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-xl font-bold text-indigo dark:text-ink">
+            <span className="truncate">{match.other.first_name}</span>
+            {match.other.verified && <BadgeCheck aria-label={c.verified} className="size-5 shrink-0 fill-mint text-ink-fixed" />}
+          </h1>
+          {chat.status === "ready" && (
+            <button
+              type="button"
+              aria-label={c.menu}
+              aria-haspopup="dialog"
+              onClick={() => setSafetyOpen(true)}
+              className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-card text-indigo shadow-soft dark:text-ink"
+            >
+              <MoreVertical aria-hidden className="size-5" />
+            </button>
+          )}
+        </>
+      )}
+    </header>
+  );
+
+  // The last message I sent is the one that can show "Seen".
+  const lastMineId = [...messages].reverse().find((m) => m.sender_id === me)?.id;
+  const lastMine = messages.find((m) => m.id === lastMineId);
+
+  let body;
+  if (chat.status === "loading") {
+    body = <Spinner label={c.loading} />;
+  } else if (chat.status === "error") {
+    body = (
+      <div className="flex flex-col gap-4 p-5">
+        <ErrorNote>{c.loadFailed}</ErrorNote>
+        <Button onClick={chat.retry}>{c.retry}</Button>
+      </div>
+    );
+  } else if (chat.status === "ended" || !match || !me) {
+    body = (
+      <div className="flex flex-col items-center gap-4 p-8 text-center">
+        <MessageCircle aria-hidden className="size-10 text-muted" />
+        <h2 className="font-display text-2xl font-bold text-indigo dark:text-ink">{c.ended.title}</h2>
+        <p className="text-muted">{c.ended.body}</p>
+        <Link href="/matches" className={buttonClass("trust")}>
+          {c.back}
+        </Link>
+      </div>
+    );
+  } else {
+    body = (
+      <>
+        <div
+          ref={listRef}
+          role="log"
+          aria-label={match.other.first_name}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 120;
+          }}
+          className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-4 py-2"
+        >
+          {chat.hasMore && (
+            <button
+              type="button"
+              disabled={chat.loadingMore}
+              onClick={() => {
+                restoreFrom.current = listRef.current?.scrollHeight ?? null;
+                chat.loadEarlier();
+              }}
+              className="mx-auto mb-2 min-h-10 rounded-full bg-card px-4 text-sm font-bold text-indigo shadow-soft dark:text-ink"
+            >
+              {chat.loadingMore ? c.loadingEarlier : c.loadEarlier}
+            </button>
+          )}
+
+          {messages.length === 0 ? (
+            <div className="m-auto flex max-w-xs flex-col items-center gap-2 py-10 text-center">
+              <span aria-hidden className="text-5xl">
+                👋
+              </span>
+              <h2 className="font-display text-2xl font-bold text-indigo dark:text-ink">{c.empty.title(match.other.first_name)}</h2>
+              <p className="text-muted">{c.empty.body}</p>
+            </div>
+          ) : (
+            <ul className="flex flex-col gap-1.5">
+              {messages.map((m, i) => {
+                const next = messages[i + 1];
+                const endsGroup =
+                  !next || next.sender_id !== m.sender_id || Date.parse(next.created_at) - Date.parse(m.created_at) > GROUP_GAP_MS;
+                return (
+                  <MessageBubble
+                    key={m.id}
+                    message={m}
+                    mine={m.sender_id === me}
+                    name={match.other.first_name}
+                    meId={me}
+                    reactions={chat.reactions.filter((r) => r.message_id === m.id)}
+                    showTime={endsGroup}
+                    seen={m.id === lastMineId && lastMine?.read_at != null}
+                    onReact={(slug) => chat.toggleReaction(m.id, slug)}
+                  />
+                );
+              })}
+            </ul>
+          )}
+        </div>
+        <Composer
+          trayOpenByDefault={messages.length === 0}
+          onSendText={chat.sendMessage}
+          onSendSticker={chat.sendStickerMessage}
+          onSendStarter={chat.sendStarterMessage}
+        />
+      </>
+    );
+  }
+
+  return (
+    <div className="fixed inset-0 z-30 flex flex-col bg-surface">
+      <div className={cx("mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col")}>
+        {header}
+        {body}
+      </div>
+      {safetyOpen && match && (
+        <SafetySheet other={match.other} matchId={matchId} onClose={() => setSafetyOpen(false)} onLeave={leave} />
+      )}
+    </div>
+  );
+}

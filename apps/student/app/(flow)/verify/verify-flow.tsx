@@ -1,0 +1,170 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Clock, Lock, Upload } from "lucide-react";
+import {
+  BUCKETS,
+  compressImage,
+  copy,
+  getMyVerification,
+  ownedPath,
+  submitIdVerification,
+  type MyVerification,
+} from "@campus/shared";
+import { getSupabase } from "@/lib/supabase/client";
+import { ErrorNote, Spinner, VerificationPill, VerifiedBadge, buttonClass } from "@/components/ui";
+
+export function VerifyFlow() {
+  const router = useRouter();
+  const [state, setState] = useState<MyVerification | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    try {
+      setState(await getMyVerification(getSupabase()));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    load();
+  }, [load]);
+
+  async function upload(file: File) {
+    setBusy(true);
+    setError(null);
+    try {
+      const sb = getSupabase();
+      const { data } = await sb.auth.getUser();
+      if (!data.user) throw new Error("Please sign in again");
+      // Larger and sharper than profile photos so reviewers can read the card.
+      const img = await compressImage(file, { maxEdge: 1600, quality: 0.85 });
+      const path = ownedPath(data.user.id, img.ext);
+      const { error: upErr } = await sb.storage
+        .from(BUCKETS.studentIds)
+        .upload(path, img.blob, { contentType: img.blob.type, upsert: false });
+      if (upErr) throw upErr;
+      await submitIdVerification(sb, path);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error && !state) return <ErrorNote>{error}</ErrorNote>;
+  if (!state) return <Spinner />;
+
+  const back = (
+    <Link href="/me" aria-label="Back" className="flex size-12 items-center justify-center rounded-2xl bg-card text-indigo shadow-soft dark:text-ink">
+      <ArrowLeft className="size-5" />
+    </Link>
+  );
+
+  if (state.status === "verified") {
+    return (
+      <div className="flex flex-col items-center gap-5 pt-6 text-center">
+        <div className="self-start">{back}</div>
+        <div className="flex size-48 items-center justify-center rounded-full bg-mint-tint">
+          <VerifiedBadge bounce />
+        </div>
+        <h1 className="font-display text-4xl font-bold text-indigo dark:text-ink">{copy.verification.verified}</h1>
+        <p className="text-muted">Your mint badge tells everyone you&rsquo;re a real Nile student.</p>
+        <Link href="/today" className={buttonClass("primary", "mt-4")}>
+          See today&rsquo;s people
+        </Link>
+      </div>
+    );
+  }
+
+  if (state.status === "pending") {
+    return (
+      <div className="flex flex-col items-center gap-5 pt-6 text-center">
+        <div className="self-start">{back}</div>
+        <div className="flex size-44 items-center justify-center rounded-full bg-sunny-tint">
+          <span className="flex size-28 animate-float items-center justify-center rounded-[36px] bg-sunny text-ink-fixed shadow-[0_6px_0_#e0a92e]">
+            <Clock aria-hidden className="size-14" />
+          </span>
+        </div>
+        <VerificationPill status="pending" />
+        <h1 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{copy.verification.pending}</h1>
+        <p className="text-muted">
+          {copy.verification.pendingBody} Usually within {state.review_target_hours} hours.
+        </p>
+        <Link href="/onboarding" className={buttonClass("primary", "mt-4")}>
+          Set up my profile while I wait
+        </Link>
+      </div>
+    );
+  }
+
+  // unverified, rejected or re-upload requested → upload a student ID
+  const reason = state.latest_request?.reject_reason;
+  return (
+    <div className="flex flex-col gap-5">
+      {back}
+      <VerificationPill status={state.status} />
+      <h1 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">
+        {state.status === "unverified" ? "Verify with your student ID" : "Let’s try that again"}
+      </h1>
+      <p className="text-muted">
+        {reason
+          ? `Reason: ${reason}. Make sure all four corners are visible and the text is sharp.`
+          : "No school email? No problem. Upload the front of your student ID card and a real person will check it."}
+      </p>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        aria-label="Student ID photo"
+        onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])}
+      />
+      <button
+        type="button"
+        disabled={busy}
+        onClick={() => fileRef.current?.click()}
+        className="flex items-center gap-4 rounded-3xl border-[2.5px] border-dashed border-[#c3bfe5] bg-card p-5 text-left"
+      >
+        <span className="flex size-13 shrink-0 items-center justify-center rounded-2xl bg-lilac text-indigo">
+          <Upload aria-hidden className="size-6" />
+        </span>
+        <span className="flex flex-col">
+          <span className="font-bold">{busy ? "Uploading…" : "Upload your student ID card"}</span>
+          <span className="text-sm text-muted">Front side, all four corners visible</span>
+        </span>
+      </button>
+
+      {error && <ErrorNote>{error}</ErrorNote>}
+
+      <div className="flex gap-3 rounded-2xl bg-trust p-4 text-cream">
+        <Lock aria-hidden className="mt-0.5 size-5 shrink-0" />
+        <p className="text-sm leading-relaxed">{copy.verification.idPrivacy}</p>
+      </div>
+
+      <p className="text-sm text-muted">
+        Have a school email after all?{" "}
+        <button
+          type="button"
+          className="font-bold text-coral-text underline underline-offset-4"
+          onClick={async () => {
+            await getSupabase().auth.signOut();
+            router.replace("/sign-in");
+            router.refresh();
+          }}
+        >
+          Sign in with it instead
+        </button>
+      </p>
+    </div>
+  );
+}

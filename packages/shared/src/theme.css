@@ -1,0 +1,117 @@
+/*
+ * Design tokens shared by the student app and the admin dashboard.
+ * Import after `@import "tailwindcss";` in each app's globals.css.
+ *
+ * Brand colours are fixed. Surface colours (bg, card, ink, muted, line)
+ * switch in dark mode, so components use the semantic names
+ * (bg-surface, text-ink…) and get dark mode for free.
+ */
+
+:root {
+  --surface: #fff8f0;      /* Warm Cream */
+  --card: #ffffff;
+  --ink: #1e1b4b;          /* text on light */
+  --muted: #5e5a8c;        /* secondary text, 6:1 on cream */
+  --line: #ebe4f3;
+  --sunk: #f3f1fb;         /* inputs, tracks */
+  --coral-text: #c2402d;   /* coral used as text/links (4.9:1) */
+  --trust-surface: #2d2a6e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --surface: #15133a;
+    --card: #1e1c4a;
+    --ink: #fff8f0;
+    --muted: #a9a6d6;
+    --line: #2a2766;
+    --sunk: #2a2766;
+    --coral-text: #ff8a78;
+    --trust-surface: #2a2766;
+  }
+}
+:root[data-theme="dark"] {
+  --surface: #15133a;
+  --card: #1e1c4a;
+  --ink: #fff8f0;
+  --muted: #a9a6d6;
+  --line: #2a2766;
+  --sunk: #2a2766;
+  --coral-text: #ff8a78;
+  --trust-surface: #2a2766;
+}
+
+@theme inline {
+  /* Brand */
+  --color-coral: #ff6b57;
+  --color-coral-deep: #c2402d;
+  --color-coral-tint: #ffe3dd;
+  --color-sunny: #ffc94d;
+  --color-sunny-deep: #e0a92e;
+  --color-sunny-tint: #fff1cc;
+  --color-indigo: #2d2a6e;
+  --color-indigo-deep: #15133a;
+  --color-indigo-soft: #3a3680;
+  --color-lilac: #e6e4f5;
+  --color-mint: #2ec4a6;
+  --color-mint-deep: #157a66;
+  --color-mint-tint: #d9f5ee;
+  --color-cream: #fff8f0;
+  --color-ink-fixed: #1e1b4b;
+
+  /* Semantic (switch in dark mode) */
+  --color-surface: var(--surface);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-sunk: var(--sunk);
+  --color-coral-text: var(--coral-text);
+  --color-trust: var(--trust-surface);
+
+  /* Type: next/font sets these variables in each app's root layout */
+  --font-display: var(--font-fredoka), ui-rounded, system-ui, sans-serif;
+  --font-sans: var(--font-jakarta), system-ui, sans-serif;
+
+  /* Shape */
+  --radius-chip: 999px;
+  --radius-input: 16px;
+  --radius-button: 20px;
+  --radius-card: 28px;
+  --radius-sheet: 32px;
+
+  /* Depth */
+  --shadow-soft: 0 2px 8px rgb(45 42 110 / 0.08);
+  --shadow-lifted: 0 10px 30px rgb(45 42 110 / 0.14);
+  --shadow-chunky-coral: 0 5px 0 #c2402d;
+  --shadow-chunky-indigo: 0 5px 0 #15133a;
+
+  /* Motion */
+  --animate-badge-bounce: badge-bounce 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  --animate-float: float 3s ease-in-out infinite;
+  --animate-confetti: confetti 2.2s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+
+  @keyframes badge-bounce {
+    0% { transform: scale(0.4); opacity: 0; }
+    55% { transform: scale(1.15); opacity: 1; }
+    75% { transform: scale(0.95); }
+    100% { transform: scale(1); }
+  }
+  @keyframes float {
+    0%, 100% { transform: translateY(0) rotate(0); }
+    50% { transform: translateY(-8px) rotate(6deg); }
+  }
+  @keyframes confetti {
+    0% { transform: translate(0, 0) rotate(0) scale(0.3); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translate(var(--x), var(--y)) rotate(320deg) scale(1); opacity: 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "campus-dating",
+  "private": true,
+  "scripts": {
+    "dev": "turbo run dev",
+    "dev:student": "turbo run dev --filter=student",
+    "dev:admin": "turbo run dev --filter=admin",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "db:types": "supabase gen types typescript --linked --schema public > packages/shared/src/database.types.ts"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.10"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

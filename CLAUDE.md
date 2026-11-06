@@ -1,0 +1,45 @@
+# Campus dating app
+
+Web-first pilot at Nile University of Nigeria. "[App Name]" is still a placeholder in the READMEs and migration.
+
+## Product
+
+- **Trust within the campus community.** Verified students only: nobody appears in a feed until they are verified, 18+, onboarded, not paused and in good standing (`is_eligible` / `is_in_good_standing` / `is_discoverable` in the DB).
+- **Real relationships, not endless swiping.** A few curated suggestions per day (`generate_daily_suggestions()`), Interested / Pass, a match, then chat. There is an "all caught up" state on purpose. Don't add infinite feeds or streak or engagement-bait mechanics.
+- Safety is a core feature, not an add-on: block, hide, report, unmatch, an admin moderation queue and an append-only audit log.
+- Privacy by default: hall is hidden by default, nobody learns who passed on or hid them, and moderators never read chats except the evidence frozen into a report.
+- Data minimisation (NDPA): student ID images are deleted after review, and emails are hashed where we only compare them.
+
+## Stack and layout
+
+Next.js 16 (App Router, Turbopack), React 19, Tailwind CSS 4, Supabase, pnpm workspaces and Turborepo. Node 20+, pnpm 10.
+
+```
+apps/student/     installable PWA for students       → localhost:3000
+apps/admin/       moderation dashboard (shadcn-style UI in components/ui) → localhost:3001
+packages/shared/  @campus/shared: theme.css, copy.ts, rpc.ts, storage.ts, types.ts
+supabase/         migrations/ (schema, RLS, RPCs, storage, cron) and seed.sql
+```
+
+Commands: `pnpm dev`, `pnpm dev:student`, `pnpm dev:admin`, `pnpm build`, `pnpm lint`, `pnpm typecheck`, `pnpm db:types` (regenerates `packages/shared/src/database.types.ts`).
+
+## Rules
+
+1. **Other students are only ever read through RPCs.** Never query `profiles`, `profile_photos`, `matches` and so on to look at someone else. Use `get_daily_feed`, `get_profile_card`, `record_decision`, `get_my_matches` and the rest. They apply blocks, hides and the hall/year privacy toggles on the server. Clients read and write only their own rows (see `supabase/README.md` for the exact list). Wrap RPC calls in typed helpers in `packages/shared/src/rpc.ts`.
+2. **RLS stays on for every table.** New tables get RLS and explicit policies. New functions need an explicit `grant execute ... to authenticated`, and `security definer` functions pin `search_path = ''`. Admin-only functions must check the staff role inside the function.
+3. **Never expose** birth date, school email, reviewer notes or hidden or blocked relationships to other students. Moderators must never gain a direct read path to `messages`.
+4. **Design tokens and microcopy live in `packages/shared`.** Colours and fonts go in `theme.css`, with semantic classes (`bg-surface`, `bg-card`, `text-ink`, `text-muted`) and brand classes (`bg-coral`, `bg-sunny`, `bg-indigo`, `bg-mint`, `font-display`). Every user-facing string goes in `copy.ts`. Don't hard-code hex values or inline strings in the apps.
+5. **Next 16 is not the Next you remember.** It uses `proxy.ts`, not `middleware.ts`. Cache Components are on, so a client component that reads the URL (`usePathname`, `useSearchParams`) must sit inside `<Suspense>` or the build fails (see `TabBar`). Each app has an `AGENTS.md`. Before using any unfamiliar API, read `node_modules/next/dist/docs/`.
+6. Most student screens are client components that call RPCs through `getSupabase()`. Keep it that way unless there is a reason not to. There is no separate API layer, and RLS is the security boundary.
+7. Photos are compressed in the browser before upload (`compressImage`, about 1080px WebP at about 70% quality, plus a 320px thumbnail). The feed returns storage paths, so batch them with `createSignedUrls`.
+8. Schema changes go in a new file under `supabase/migrations/`, never an edit to an applied one. Regenerate types afterwards with `pnpm db:types`.
+
+## Voice
+
+- **Playful and warm** in everyday screens: friendly, a little cheeky, with campus-aware humour ("You're all caught up, go touch grass."), chunky coral and sunny visuals, confetti on a match.
+- **Calm and serious on safety screens**: report, block, unmatch, verification rejection, suspension and warning notices, and the safety centre. No jokes, emoji, confetti or exclamation marks. Use plain, short, reassuring sentences that say what happens next and who sees what. Never blame the reporter.
+- Error messages from the DB (SQLSTATE `P0001`, `28000`, `42501`, `P0002`) are human-readable. Map them to friendlier copy in `copy.ts` rather than showing raw text.
+
+## Status
+
+Built: schema and auth, verification, onboarding (6-step wizard in `apps/student/app/(flow)/onboarding`, data helpers in `packages/shared/src/profile.ts`), daily feed, matches, chat (`apps/student/app/(flow)/matches/[id]`: Realtime messages, stickers, starters, reactions, safety menu and report flow; data helpers in `packages/shared/src/chat.ts`), the safety centre and the admin overview, verification queue, Reports, Users and Settings (`apps/admin/app/(dash)/reports`, `/users`, `/settings`, staff wording in `adminCopy` in `packages/shared`). Not built yet: the admin Insights screen, and web push (Edge Functions). Don't assume these exist.
