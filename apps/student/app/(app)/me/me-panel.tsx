@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BadgeCheck, ChevronRight, LogOut, PauseCircle, Pencil } from "lucide-react";
-import type { VerificationStatus } from "@campus/shared";
+import { disablePush, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ErrorNote, Spinner, VerificationPill, cx } from "@/components/ui";
+import { NotificationsCard } from "./notifications-card";
 
 type Me = {
   first_name: string | null;
@@ -18,12 +19,14 @@ type Me = {
 export function MePanel() {
   const router = useRouter();
   const [me, setMe] = useState<Me | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const sb = getSupabase();
     sb.auth.getUser().then(async ({ data }) => {
       if (!data.user) return;
+      setUserId(data.user.id);
       // RLS: a student can only ever read their own profile row.
       const { data: row, error } = await sb
         .from("profiles")
@@ -48,6 +51,8 @@ export function MePanel() {
   }
 
   async function signOut() {
+    // Stop sending this phone notifications for the account being left. Best effort: never block signing out.
+    if (userId) await disablePush(getSupabase(), userId).catch(() => {});
     await getSupabase().auth.signOut();
     router.replace("/welcome");
     router.refresh();
@@ -96,6 +101,8 @@ export function MePanel() {
           </button>
         </div>
       </div>
+
+      {userId && <NotificationsCard userId={userId} />}
 
       <button type="button" onClick={signOut} className="flex min-h-12 items-center justify-center gap-2 font-bold text-coral-text">
         <LogOut aria-hidden className="size-5" /> Log out

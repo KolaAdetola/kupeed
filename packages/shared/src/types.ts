@@ -209,3 +209,24 @@ export interface AdminUserDetail {
     reviewed_at: string | null;
   }[];
 }
+
+/** admin_safety_insights(): response times, report reasons and repeat offenders. */
+export interface AdminSafetyInsights {
+  median_first_response_hours: number | null;
+  resolved_within_24h_pct: number | null;
+  reports_per_100_active: number | null;
+  reasons: { category: string; count: number; pct: number | null; prev_pct: number | null }[];
+  /** Always the last 8 weeks, whatever period is chosen. */
+  response_weekly: { week: string; median_hours: number | null }[];
+  /** Always the last 30 days: the database view fixes the window. */
+  repeat_offenders: {
+    user_id: string;
+    first_name: string | null;
+    course: string | null;
+    year_level: YearLevel | null;
+    reports_30d: number;
+    top_reason: string | null;
+    account_status: AccountStatus;
+    last_action: { action: string; at: string } | null;
+  }[];
+}

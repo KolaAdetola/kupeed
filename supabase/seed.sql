@@ -1,5 +1,5 @@
 -- =====================================================================
--- [App Name] · Seed data
+-- Kupeed · Seed data
 -- Run after the initial migration (`supabase db reset` runs it locally).
 -- Anything in [brackets] is a placeholder to replace with real values.
 -- =====================================================================

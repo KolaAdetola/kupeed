@@ -1,5 +1,5 @@
 -- =====================================================================
--- [App Name] · Initial schema (MVP)
+-- Kupeed · Initial schema (MVP)
 -- Campus dating app · first campus: Nile University of Nigeria
 --
 -- Target: Supabase (Postgres 15+). Run with `supabase db push` or paste

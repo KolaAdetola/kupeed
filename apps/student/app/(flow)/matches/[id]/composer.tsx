@@ -18,11 +18,16 @@ export function Composer({
   onSendSticker,
   onSendStarter,
   trayOpenByDefault,
+  reply,
+  onCancelReply,
 }: {
   onSendText: (body: string) => Promise<SendProblem | null>;
   onSendSticker: (slug: string) => Promise<SendProblem | null>;
   onSendStarter: (s: ConversationStarter) => Promise<SendProblem | null>;
   trayOpenByDefault: boolean;
+  /** The message being answered, shown above the text box. */
+  reply: { author: string; snippet: string } | null;
+  onCancelReply: () => void;
 }) {
   const [text, setText] = useState("");
   const [tray, setTray] = useState(trayOpenByDefault);
@@ -30,6 +35,11 @@ export function Composer({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<SendProblem | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // Start typing straight away once a reply is chosen.
+  useEffect(() => {
+    if (reply) inputRef.current?.focus();
+  }, [reply]);
 
   useEffect(() => {
     loadStarters(getSupabase()).then(setStarters).catch(() => setStarters([]));
@@ -58,6 +68,23 @@ export function Composer({
 
   return (
     <div className="flex flex-col gap-2 border-t border-line bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      {reply && (
+        <div className="flex items-center gap-2 rounded-2xl border-l-4 border-coral bg-card py-2 pr-2 pl-3 shadow-soft">
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="text-xs font-bold text-coral-text">{reply.author}</span>
+            <span className="truncate text-sm text-muted">{reply.snippet}</span>
+          </div>
+          <button
+            type="button"
+            aria-label={c.reply.cancel}
+            onClick={onCancelReply}
+            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunk text-muted"
+          >
+            <X aria-hidden className="size-4" />
+          </button>
+        </div>
+      )}
+
       {problem && <ErrorNote>{problem === "ended" ? c.endedWhileSending : c.sendFailed}</ErrorNote>}
 
       {tray && (

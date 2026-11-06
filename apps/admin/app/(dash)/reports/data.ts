@@ -34,6 +34,7 @@ export type EvidenceMessage = {
   kind: "text" | "sticker" | "starter";
   body: string | null;
   sticker: string | null;
+  reply_to?: string | null; // only on reports filed after replies existed
   at: string;
 };
 

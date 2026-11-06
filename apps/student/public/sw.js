@@ -26,15 +26,24 @@ self.addEventListener("fetch", (event) => {
   );
 });
 
-// Push payload (sent by a Supabase Edge Function): { title, body, url }
+// Push payload (sent by the send-push Edge Function): { title, body, url, tag }.
+// A "tag" makes a newer notification replace an older one of the same kind, so a
+// burst of messages from one person is a single notification, not ten.
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  const data = event.data.json();
+  let data;
+  try {
+    data = event.data.json();
+  } catch {
+    return;
+  }
   event.waitUntil(
-    self.registration.showNotification(data.title, {
+    self.registration.showNotification(data.title || "Notification", {
       body: data.body,
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
+      tag: data.tag,
+      renotify: Boolean(data.tag),
       data: { url: data.url || "/today" },
     }),
   );

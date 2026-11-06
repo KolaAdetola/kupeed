@@ -2,7 +2,7 @@
  * Microcopy in one place, so the voice stays consistent and is easy to tweak.
  * Playful everywhere, calm and clear the moment safety is involved.
  */
-export const APP_NAME = '[App Name]';
+export const APP_NAME = 'Kupeed';
 
 export const copy = {
   welcome: {
@@ -159,6 +159,15 @@ export const copy = {
       yours: (label: string) => `You reacted with ${label}. Tap to remove.`,
       count: (label: string, n: number) => `${label}, ${n}`,
     },
+    reply: {
+      action: 'Reply',
+      replyingTo: (name: string) => `Replying to ${name}`,
+      replyingToYourself: 'Replying to yourself',
+      cancel: 'Cancel reply',
+      jump: 'Go to the original message',
+      earlier: 'Earlier message',
+      stickerSnippet: (label: string) => `Sticker: ${label}`,
+    },
   },
   chatSafety: {
     title: 'Safety and options',
@@ -212,6 +221,31 @@ export const copy = {
     doneBlocked: 'We’ve also blocked them for you.',
     doneCta: 'Back to matches',
   },
+  notifications: {
+    title: 'Notifications',
+    intro: 'A nudge when something happens. We keep them few, and we never put what someone wrote on your lock screen.',
+    enable: 'Turn on notifications',
+    enabling: 'Turning on…',
+    disable: 'Turn off on this device',
+    on: 'Notifications are on for this device.',
+    off: 'Off on this device.',
+    failed: 'We couldn’t change that. Please try again.',
+    failedRegister: 'We couldn’t start notifications in this browser.',
+    failedSubscribe:
+      'Your browser couldn’t sign this device up for notifications. Check your connection and try again. In Brave, turn on “Use Google services for push messaging” in Settings first.',
+    blocked: 'Notifications are blocked for this site. To turn them on, allow them in your browser’s site settings, then come back.',
+    needsInstall:
+      'On iPhone, add the app to your Home Screen first (tap Share, then Add to Home Screen) and open it from there. Then you can turn notifications on.',
+    unsupported: 'This browser can’t show notifications.',
+    notConfigured: 'Notifications aren’t set up yet.',
+    kindsTitle: 'What to tell me about',
+    kinds: {
+      notify_daily_drop: { label: 'My daily people', hint: 'When today’s new faces are ready.' },
+      notify_new_match: { label: 'New matches', hint: 'When you and someone both say Interested.' },
+      notify_messages: { label: 'Messages', hint: 'When someone writes to you. Never the message itself.' },
+      notify_announcements: { label: 'Safety tips and updates', hint: 'Short notes from the safety team.' },
+    },
+  },
 } as const;
 
 /**
@@ -261,6 +295,8 @@ export const adminCopy = {
       from: { reporter: 'Reporter', reported: 'Reported person' },
       sticker: (slug: string) => `Sticker: ${slug}`,
       starter: 'Conversation starter',
+      replyTo: 'In reply to',
+      replyUnknown: 'an earlier message that wasn’t saved',
       profileSnapshot: 'Profile at the time of the report',
       noPhotos: 'No photos saved.',
       screenshots: 'Screenshots from the reporter',
@@ -404,6 +440,84 @@ export const adminCopy = {
       needDays: 'Choose a suspension length between 1 and 365 days.',
     },
   },
+  insights: {
+    title: 'Safety insights',
+    subtitle: 'How fast reports are handled, what people report, and who keeps being reported.',
+    loadFailed: 'We couldn’t load the insights. Check your connection and try again.',
+    retry: 'Try again',
+    loading: 'Loading insights…',
+    refreshing: 'Updating…',
+    targetHours: 24,
+    period: {
+      label: 'Period',
+      note: 'Changes the summary numbers and the report reasons. The weekly chart always shows 8 weeks and repeat offenders always cover 30 days.',
+      options: { 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' } as Record<number, string>,
+    },
+    noData: 'No data yet',
+    kpi: {
+      median: {
+        label: 'Median first response',
+        value: (h: number) => `${h}h`,
+        within: (target: number) => `Within the ${target}h target`,
+        over: (target: number) => `Over the ${target}h target`,
+        none: 'No responded reports in this period',
+      },
+      resolved: {
+        label: 'Resolved within 24h',
+        value: (pct: number) => `${pct}%`,
+        note: 'Of reports that are at least 24 hours old',
+        none: 'No reports old enough to measure yet',
+      },
+      perActive: {
+        label: 'Reports per 100 active students',
+        value: (n: number) => `${n}`,
+        note: (days: number) => `Active means seen in the last ${days} days`,
+        none: 'No active students yet',
+      },
+    },
+    view: { chart: 'Chart', table: 'Table', label: 'View as' },
+    reasons: {
+      title: 'What people report',
+      subtitle: (days: number) => `Reports by reason, last ${days} days`,
+      empty: 'No reports in this period.',
+      count: (n: number) => (n === 1 ? '1 report' : `${n} reports`),
+      share: (pct: number) => `${pct}% of reports`,
+      up: (pts: number) => `Up ${pts} ${pts === 1 ? 'point' : 'points'} on the period before`,
+      down: (pts: number) => `Down ${pts} ${pts === 1 ? 'point' : 'points'} on the period before`,
+      same: 'Same share as the period before',
+      noPrev: 'No reports in the period before',
+      tableReason: 'Reason',
+      tableCount: 'Reports',
+      tableShare: 'Share',
+      tablePrev: 'Share before',
+    },
+    response: {
+      title: 'Median first response by week',
+      subtitle: 'Hours from a report being filed to a moderator picking it up. Last 8 weeks.',
+      targetLabel: (h: number) => `${h}h target`,
+      weekOf: (date: string) => `Week of ${date}`,
+      hours: (h: number) => `${h}h`,
+      noResponses: 'No reports picked up that week',
+      tableWeek: 'Week starting',
+      tableMedian: 'Median first response',
+      summary: (latest: string) => `Line chart of median first-response hours by week. Latest: ${latest}.`,
+      allEmpty: 'No reports have been picked up in the last 8 weeks.',
+    },
+    offenders: {
+      title: 'Repeat offenders',
+      subtitle: 'Three or more reports from three or more different people in the last 30 days.',
+      empty: 'No repeat offenders in the last 30 days.',
+      name: 'Student',
+      reports: 'Reports',
+      reason: 'Most common reason',
+      status: 'Account',
+      lastAction: 'Last action',
+      noAction: 'No action yet',
+      noName: 'No name yet',
+      account: { active: 'Active', suspended: 'Suspended', banned: 'Banned' },
+      findHint: 'Find them under Users to see the full history and take action.',
+    },
+  },
   settings: {
     title: 'Settings',
     subtitle: 'Rules, categories, announcements and who’s on the team.',
@@ -452,7 +566,7 @@ export const adminCopy = {
     },
     announcements: {
       intro: 'Short campus-wide safety tips and updates.',
-      deliveryNote: 'Sending isn’t connected yet. Announcements are saved here, and students will see them once notifications are switched on.',
+      deliveryNote: 'Announcements go out as a notification within about 5 minutes of their send time, to students who have notifications on for safety tips and updates.',
       newTitle: 'New announcement',
       title: 'Title',
       body: 'Message',
@@ -473,7 +587,7 @@ export const adminCopy = {
       by: (name: string) => `by ${name}`,
       delete: 'Delete',
       deleted: 'Announcement deleted.',
-      deleteHint: 'Only announcements that haven’t been sent can be deleted.',
+      deleteHint: 'Only announcements that haven’t been sent can be deleted. Once one has gone out, it stays on record.',
     },
     team: {
       intro: 'Everyone here can sign in to this dashboard. Roles decide what they can do.',

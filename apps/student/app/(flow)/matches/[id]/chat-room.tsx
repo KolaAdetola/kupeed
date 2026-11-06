@@ -4,12 +4,13 @@ import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, MessageCircle, MoreVertical } from "lucide-react";
-import { copy } from "@campus/shared";
+import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { Character } from "@/components/illustrations";
 import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
 import { Composer } from "./composer";
 import { MessageBubble } from "./message-bubble";
+import { snippetOf } from "./quote";
 import { SafetySheet } from "./safety-sheet";
 import { useChat } from "./use-chat";
 
@@ -21,6 +22,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
   const chat = useChat(matchId);
   const { match, messages, me } = chat;
   const [safetyOpen, setSafetyOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
 
   const photo = match?.other.photos[0];
   const urls = useSignedUrls([photo?.thumb ?? photo?.path]);
@@ -43,6 +45,24 @@ export function ChatRoom({ matchId }: { matchId: string }) {
   }, [messages, me]);
 
   const leave = () => router.replace("/matches");
+
+  /** Scroll to the original of a reply and flash it, so it's easy to spot. */
+  function jumpTo(id: string) {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return; // not loaded: the quote still shows its text
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    el.classList.add("bg-sunny-tint");
+    window.setTimeout(() => el.classList.remove("bg-sunny-tint"), 1200);
+  }
+
+  // Each send clears the reply only if it actually went through.
+  const withReply = <A extends unknown[]>(send: (...args: [...A, string | null]) => Promise<"ended" | "failed" | null>) =>
+    async (...args: A) => {
+      const result = await send(...args, replyTo?.id ?? null);
+      if (!result) setReplyTo(null);
+      return result;
+    };
 
   const header = (
     <header className="flex items-center gap-3 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3">
@@ -160,7 +180,10 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                     reactions={chat.reactions.filter((r) => r.message_id === m.id)}
                     showTime={endsGroup}
                     seen={m.id === lastMineId && lastMine?.read_at != null}
+                    quoted={chat.findQuoted(m.reply_to)}
                     onReact={(slug) => chat.toggleReaction(m.id, slug)}
+                    onReply={() => setReplyTo(m)}
+                    onJump={jumpTo}
                   />
                 );
               })}
@@ -169,9 +192,18 @@ export function ChatRoom({ matchId }: { matchId: string }) {
         </div>
         <Composer
           trayOpenByDefault={messages.length === 0}
-          onSendText={chat.sendMessage}
-          onSendSticker={chat.sendStickerMessage}
-          onSendStarter={chat.sendStarterMessage}
+          onSendText={withReply((body: string, reply) => chat.sendMessage(body, reply))}
+          onSendSticker={withReply((slug: string, reply) => chat.sendStickerMessage(slug, reply))}
+          onSendStarter={withReply((s: ConversationStarter, reply) => chat.sendStarterMessage(s, reply))}
+          reply={
+            replyTo
+              ? {
+                  author: replyTo.sender_id === me ? c.reply.replyingToYourself : c.reply.replyingTo(match.other.first_name),
+                  snippet: snippetOf(replyTo),
+                }
+              : null
+          }
+          onCancelReply={() => setReplyTo(null)}
         />
       </>
     );

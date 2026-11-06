@@ -1,6 +1,6 @@
 # Campus dating app
 
-Web-first pilot at Nile University of Nigeria. "[App Name]" is still a placeholder in the READMEs and migration.
+Web-first pilot at Nile University of Nigeria. The app is called **Kupeed**; the name lives in `APP_NAME` in `packages/shared/src/copy.ts`, which titles, the manifest and the admin header all read.
 
 ## Product
 
@@ -42,4 +42,4 @@ Commands: `pnpm dev`, `pnpm dev:student`, `pnpm dev:admin`, `pnpm build`, `pnpm 
 
 ## Status
 
-Built: schema and auth, verification, onboarding (6-step wizard in `apps/student/app/(flow)/onboarding`, data helpers in `packages/shared/src/profile.ts`), daily feed, matches, chat (`apps/student/app/(flow)/matches/[id]`: Realtime messages, stickers, starters, reactions, safety menu and report flow; data helpers in `packages/shared/src/chat.ts`), the safety centre and the admin overview, verification queue, Reports, Users and Settings (`apps/admin/app/(dash)/reports`, `/users`, `/settings`, staff wording in `adminCopy` in `packages/shared`). Not built yet: the admin Insights screen, and web push (Edge Functions). Don't assume these exist.
+Built: schema and auth, verification, onboarding (6-step wizard in `apps/student/app/(flow)/onboarding`, data helpers in `packages/shared/src/profile.ts`), daily feed, matches, chat (`apps/student/app/(flow)/matches/[id]`: Realtime messages, stickers, starters, reactions, swipe-to-reply (needs migration `20261106000000_message_replies.sql`), safety menu and report flow; data helpers in `packages/shared/src/chat.ts`), the safety centre and the admin overview, verification queue, Reports, Users, Settings and Insights (`apps/admin/app/(dash)/reports`, `/users`, `/settings`, `/insights`, staff wording in `adminCopy` in `packages/shared`). web push (browser side in `packages/shared/src/push.ts` and Me → Notifications; the `send-push` Edge Function in `supabase/functions/send-push`, wired up by migration `20261107000000_web_push.sql`, setup in `supabase/README.md`; its wording lives in the function, not in `packages/shared`). Not built yet: a screen where students read `user_notices` (warnings, report updates and suspension notices are saved but nothing displays them), and push for those. Don't assume these exist.

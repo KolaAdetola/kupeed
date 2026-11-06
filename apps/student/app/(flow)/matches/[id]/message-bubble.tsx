@@ -1,10 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type PointerEvent } from "react";
+import { Reply } from "lucide-react";
 import { REACTIONS, copy, findSticker, type ChatMessage, type ChatReaction } from "@campus/shared";
 import { cx } from "@/components/ui";
+import { QuoteChip } from "./quote";
 
 const c = copy.chat;
+
+/** How far a bubble follows the finger, and how far counts as "reply". */
+const MAX_DRAG = 72;
+const REPLY_AT = 56;
 
 function timeOf(iso: string) {
   return new Date(iso).toLocaleTimeString("en-NG", { hour: "2-digit", minute: "2-digit" });
@@ -12,6 +18,7 @@ function timeOf(iso: string) {
 
 export function MessageBubble({
   message,
+  quoted,
   mine,
   name,
   reactions,
@@ -19,8 +26,12 @@ export function MessageBubble({
   showTime,
   seen,
   onReact,
+  onReply,
+  onJump,
 }: {
   message: ChatMessage;
+  /** The message this one answers, or null if it can't be found. Only used when message.reply_to is set. */
+  quoted: ChatMessage | null;
   mine: boolean;
   name: string;
   reactions: ChatReaction[];
@@ -28,8 +39,55 @@ export function MessageBubble({
   showTime: boolean;
   seen: boolean;
   onReact: (sticker: string) => void;
+  onReply: () => void;
+  onJump: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [dx, setDx] = useState(0);
+
+  // Swipe-to-reply. Only a clearly horizontal, rightward drag counts, so scrolling still works.
+  const drag = useRef<{ x: number; y: number; active: boolean } | null>(null);
+  const dxRef = useRef(0);
+  const swiped = useRef(false);
+
+  function onPointerDown(e: PointerEvent<HTMLLIElement>) {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    drag.current = { x: e.clientX, y: e.clientY, active: false };
+    swiped.current = false;
+  }
+
+  function onPointerMove(e: PointerEvent<HTMLLIElement>) {
+    const d = drag.current;
+    if (!d) return;
+    const mx = e.clientX - d.x;
+    const my = e.clientY - d.y;
+    if (!d.active) {
+      if (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) {
+        drag.current = null; // they're scrolling
+        return;
+      }
+      if (mx > 10 && mx > Math.abs(my) * 1.5) {
+        d.active = true;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } else {
+        return;
+      }
+    }
+    dxRef.current = Math.max(0, Math.min(mx, MAX_DRAG));
+    setDx(dxRef.current);
+  }
+
+  function endDrag() {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.active) {
+      swiped.current = true; // so the tap that ends a swipe doesn't also open the menu
+      if (dxRef.current >= REPLY_AT) onReply();
+    }
+    dxRef.current = 0;
+    setDx(0);
+  }
+
   const isSticker = message.kind === "sticker";
   const sticker = isSticker ? findSticker(message.sticker) : undefined;
   const myReaction = reactions.find((r) => r.user_id === meId)?.sticker;
@@ -39,93 +97,136 @@ export function MessageBubble({
   for (const r of reactions) counts.set(r.sticker, (counts.get(r.sticker) ?? 0) + 1);
 
   return (
-    <li className={cx("flex flex-col gap-1", mine ? "items-end" : "items-start")}>
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className={cx(
-          "max-w-[82%] text-left wrap-break-word whitespace-pre-wrap",
-          isSticker
-            ? "text-6xl leading-none"
-            : cx(
-                "rounded-3xl px-4 py-2.5 text-base",
-                message.kind === "starter"
-                  ? "bg-sunny-tint text-ink-fixed"
-                  : mine
-                    ? "rounded-br-lg bg-indigo text-cream"
-                    : "rounded-bl-lg bg-card text-ink shadow-soft",
-                mine && message.kind === "starter" && "rounded-br-lg",
-                !mine && message.kind === "starter" && "rounded-bl-lg",
-              ),
-        )}
+    <li
+      id={`msg-${message.id}`}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      className="relative touch-pan-y rounded-2xl transition-shadow"
+    >
+      {/* The reply arrow that appears as you drag. */}
+      <span
+        aria-hidden
+        style={{ opacity: Math.min(1, dx / REPLY_AT) }}
+        className="absolute top-1/2 left-1 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-sunny text-ink-fixed"
       >
-        <span className="sr-only">{mine ? c.from.me : c.from.them(name)}: </span>
-        {message.kind === "starter" && <span className="mb-0.5 block text-xs font-bold tracking-wide uppercase opacity-70">{c.starterTag}</span>}
-        {isSticker ? (
-          <>
-            <span aria-hidden>{sticker?.glyph ?? "✨"}</span>
-            <span className="sr-only">{c.stickerLabel(sticker?.label ?? message.sticker ?? "")}</span>
-          </>
-        ) : (
-          message.body
+        <Reply className="size-5" />
+      </span>
+
+      <div
+        style={{ transform: `translateX(${dx}px)` }}
+        className={cx("flex flex-col gap-1", mine ? "items-end" : "items-start", dx === 0 && "transition-transform")}
+      >
+        {message.reply_to && <QuoteChip quoted={quoted} mine={mine} meId={meId} name={name} onJump={onJump} />}
+
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => {
+            if (swiped.current) {
+              swiped.current = false;
+              return;
+            }
+            setOpen((o) => !o);
+          }}
+          className={cx(
+            "relative max-w-[82%] text-left wrap-break-word whitespace-pre-wrap",
+            isSticker
+              ? "text-6xl leading-none"
+              : cx(
+                  "rounded-3xl px-4 py-2.5 text-base",
+                  message.kind === "starter"
+                    ? "bg-sunny-tint text-ink-fixed"
+                    : mine
+                      ? "bg-indigo text-cream"
+                      : "bg-card text-ink shadow-soft",
+                  mine ? "rounded-br-lg" : "rounded-bl-lg",
+                ),
+          )}
+        >
+          <span className="sr-only">{mine ? c.from.me : c.from.them(name)}: </span>
+          {message.kind === "starter" && (
+            <span className="mb-0.5 block text-xs font-bold tracking-wide uppercase opacity-70">{c.starterTag}</span>
+          )}
+          {isSticker ? (
+            <>
+              <span aria-hidden>{sticker?.glyph ?? "✨"}</span>
+              <span className="sr-only">{c.stickerLabel(sticker?.label ?? message.sticker ?? "")}</span>
+            </>
+          ) : (
+            message.body
+          )}
+          <span className="sr-only">. {c.reactions.react}</span>
+        </button>
+
+        {counts.size > 0 && (
+          <ul className="flex gap-1.5" aria-label="Reactions">
+            {[...counts.entries()].map(([slug, n]) => {
+              const s = findSticker(slug);
+              const yours = myReaction === slug;
+              return (
+                <li key={slug}>
+                  <button
+                    type="button"
+                    onClick={() => onReact(slug)}
+                    aria-pressed={yours}
+                    aria-label={yours ? c.reactions.yours(s?.label ?? slug) : c.reactions.count(s?.label ?? slug, n)}
+                    className={cx(
+                      "flex h-8 items-center gap-1 rounded-full px-2.5 text-sm",
+                      yours ? "bg-sunny text-ink-fixed" : "bg-card text-ink shadow-soft",
+                    )}
+                  >
+                    <span aria-hidden>{s?.glyph ?? "✨"}</span>
+                    {n > 1 && <span className="text-xs font-bold">{n}</span>}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
-        <span className="sr-only">. {c.reactions.react}</span>
-      </button>
 
-      {counts.size > 0 && (
-        <ul className="flex gap-1.5" aria-label="Reactions">
-          {[...counts.entries()].map(([slug, n]) => {
-            const s = findSticker(slug);
-            const yours = myReaction === slug;
-            return (
-              <li key={slug}>
-                <button
-                  type="button"
-                  onClick={() => onReact(slug)}
-                  aria-pressed={yours}
-                  aria-label={yours ? c.reactions.yours(s?.label ?? slug) : c.reactions.count(s?.label ?? slug, n)}
-                  className={cx(
-                    "flex h-8 items-center gap-1 rounded-full px-2.5 text-sm",
-                    yours ? "bg-sunny text-ink-fixed" : "bg-card text-ink shadow-soft",
-                  )}
-                >
-                  <span aria-hidden>{s?.glyph ?? "✨"}</span>
-                  {n > 1 && <span className="text-xs font-bold">{n}</span>}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+        {open && (
+          <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-lifted">
+            <ul role="group" aria-label={c.reactions.pick} className="flex gap-1">
+              {REACTIONS.map((r) => (
+                <li key={r.slug}>
+                  <button
+                    type="button"
+                    aria-pressed={myReaction === r.slug}
+                    aria-label={r.label}
+                    onClick={() => {
+                      onReact(r.slug);
+                      setOpen(false);
+                    }}
+                    className={cx("flex size-10 items-center justify-center rounded-full text-xl", myReaction === r.slug && "bg-sunny")}
+                  >
+                    <span aria-hidden>{r.glyph}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                onReply();
+              }}
+              className="flex h-10 items-center gap-1.5 rounded-full bg-sunk px-3 text-sm font-bold text-indigo dark:text-ink"
+            >
+              <Reply aria-hidden className="size-4" />
+              {c.reply.action}
+            </button>
+          </div>
+        )}
 
-      {open && (
-        <ul role="group" aria-label={c.reactions.pick} className="flex gap-1 rounded-full bg-card p-1 shadow-lifted">
-          {REACTIONS.map((r) => (
-            <li key={r.slug}>
-              <button
-                type="button"
-                aria-pressed={myReaction === r.slug}
-                aria-label={r.label}
-                onClick={() => {
-                  onReact(r.slug);
-                  setOpen(false);
-                }}
-                className={cx("flex size-10 items-center justify-center rounded-full text-xl", myReaction === r.slug && "bg-sunny")}
-              >
-                <span aria-hidden>{r.glyph}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-
-      {showTime && (
-        <span className="px-1 text-xs text-muted">
-          {timeOf(message.created_at)}
-          {mine && seen && ` · ${c.seen}`}
-        </span>
-      )}
+        {showTime && (
+          <span className="px-1 text-xs text-muted">
+            {timeOf(message.created_at)}
+            {mine && seen && ` · ${c.seen}`}
+          </span>
+        )}
+      </div>
     </li>
   );
 }

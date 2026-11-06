@@ -21,6 +21,8 @@ export interface ChatMessage {
   body: string | null;
   sticker: string | null;
   starter_id: number | null;
+  /** The earlier message this one answers (a swipe-to-reply quote), if any. */
+  reply_to: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -72,7 +74,7 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
   if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
 }
 
-const MESSAGE_COLUMNS = 'id, match_id, sender_id, kind, body, sticker, starter_id, created_at, read_at';
+const MESSAGE_COLUMNS = 'id, match_id, sender_id, kind, body, sticker, starter_id, reply_to, created_at, read_at';
 
 /** Newest page first from the database, returned oldest-to-newest so it can be rendered as-is. */
 export async function loadMessages(sb: Client, matchId: string, before?: string): Promise<ChatMessage[]> {
@@ -90,21 +92,51 @@ export async function loadMessages(sb: Client, matchId: string, before?: string)
 
 async function insertMessage(
   sb: Client,
-  row: { match_id: string; sender_id: string; kind: MessageKind; body?: string; sticker?: string; starter_id?: number },
+  row: {
+    match_id: string;
+    sender_id: string;
+    kind: MessageKind;
+    body?: string;
+    sticker?: string;
+    starter_id?: number;
+    reply_to?: string | null;
+  },
 ): Promise<ChatMessage> {
   const { data, error } = await sb.from('messages').insert(row).select(MESSAGE_COLUMNS).single();
   fail(error);
   return data as ChatMessage;
 }
 
-export const sendText = (sb: Client, matchId: string, senderId: string, body: string) =>
-  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'text', body: body.trim() });
+/** `replyTo` is the id of the message being answered. The database checks it's in the same conversation. */
+export const sendText = (sb: Client, matchId: string, senderId: string, body: string, replyTo?: string | null) =>
+  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'text', body: body.trim(), reply_to: replyTo ?? null });
 
-export const sendSticker = (sb: Client, matchId: string, senderId: string, sticker: string) =>
-  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'sticker', sticker });
+export const sendSticker = (sb: Client, matchId: string, senderId: string, sticker: string, replyTo?: string | null) =>
+  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'sticker', sticker, reply_to: replyTo ?? null });
 
-export const sendStarter = (sb: Client, matchId: string, senderId: string, starter: ConversationStarter) =>
-  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'starter', body: starter.text, starter_id: starter.id });
+export const sendStarter = (
+  sb: Client,
+  matchId: string,
+  senderId: string,
+  starter: ConversationStarter,
+  replyTo?: string | null,
+) =>
+  insertMessage(sb, {
+    match_id: matchId,
+    sender_id: senderId,
+    kind: 'starter',
+    body: starter.text,
+    starter_id: starter.id,
+    reply_to: replyTo ?? null,
+  });
+
+/** Fetches specific messages, for quotes that point at something older than the loaded page. */
+export async function loadMessagesByIds(sb: Client, matchId: string, ids: string[]): Promise<ChatMessage[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await sb.from('messages').select(MESSAGE_COLUMNS).eq('match_id', matchId).in('id', ids);
+  fail(error);
+  return (data ?? []) as ChatMessage[];
+}
 
 export async function loadStarters(sb: Client): Promise<ConversationStarter[]> {
   const { data, error } = await sb.from('conversation_starters').select('id, text').eq('is_active', true).order('sort');

@@ -7,6 +7,7 @@ import {
   clearReaction,
   getMyMatches,
   loadMessages,
+  loadMessagesByIds,
   loadReactions,
   markRead,
   sendStarter,
@@ -43,6 +44,8 @@ export function useChat(matchId: string) {
   const [reactions, setReactions] = useState<ChatReaction[]>([]);
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
+  // Messages that are quoted by a reply but sit before the loaded page. null = looked, couldn't be found.
+  const [quoted, setQuoted] = useState<Record<string, ChatMessage | null>>({});
 
   const meRef = useRef<string | null>(null);
   const knownIds = useRef<Set<string>>(new Set());
@@ -50,6 +53,30 @@ export function useChat(matchId: string) {
   useEffect(() => {
     knownIds.current = new Set(messages.map((m) => m.id));
   }, [messages]);
+
+  // Fetch the original of any reply whose original we haven't loaded.
+  useEffect(() => {
+    const have = new Set([...messages.map((m) => m.id), ...Object.keys(quoted)]);
+    const missing = [...new Set(messages.map((m) => m.reply_to).filter((id): id is string => !!id && !have.has(id)))];
+    if (missing.length === 0) return;
+    let cancelled = false;
+    loadMessagesByIds(getSupabase(), matchId, missing)
+      .then((found) => {
+        if (cancelled) return;
+        const byId = new Map(found.map((m) => [m.id, m]));
+        setQuoted((cur) => ({ ...cur, ...Object.fromEntries(missing.map((id) => [id, byId.get(id) ?? null])) }));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [messages, quoted, matchId]);
+
+  /** The message a reply is answering, from what's loaded or fetched on demand. */
+  const findQuoted = useCallback(
+    (id: string | null): ChatMessage | null => (id ? (messages.find((m) => m.id === id) ?? quoted[id] ?? null) : null),
+    [messages, quoted],
+  );
 
   /** Tell the other person's messages they've been read, but only while this tab is actually showing. */
   const markSeen = useCallback(() => {
@@ -168,9 +195,11 @@ export function useChat(matchId: string) {
     }
   }
 
-  const sendMessage = (body: string) => send((sb, uid) => sendText(sb, matchId, uid, body));
-  const sendStickerMessage = (slug: string) => send((sb, uid) => sendSticker(sb, matchId, uid, slug));
-  const sendStarterMessage = (starter: ConversationStarter) => send((sb, uid) => sendStarter(sb, matchId, uid, starter));
+  const sendMessage = (body: string, replyTo?: string | null) => send((sb, uid) => sendText(sb, matchId, uid, body, replyTo));
+  const sendStickerMessage = (slug: string, replyTo?: string | null) =>
+    send((sb, uid) => sendSticker(sb, matchId, uid, slug, replyTo));
+  const sendStarterMessage = (starter: ConversationStarter, replyTo?: string | null) =>
+    send((sb, uid) => sendStarter(sb, matchId, uid, starter, replyTo));
 
   /** Tap a reaction to set it, tap it again to take it back. Updates instantly, rolls back if it fails. */
   async function toggleReaction(messageId: string, sticker: string) {
@@ -204,6 +233,7 @@ export function useChat(matchId: string) {
     match,
     messages,
     reactions,
+    findQuoted,
     hasMore,
     loadingMore,
     loadEarlier,

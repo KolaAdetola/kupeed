@@ -1,6 +1,6 @@
-# [App Name]
+# Kupeed
 
-This is the campus dating app (web-first pilot), starting at Nile University of Nigeria.
+Kupeed is a campus dating app (web-first pilot), starting at Nile University of Nigeria.
 
 There are two Next.js apps and one shared package. Both apps use the same Supabase backend.
 
@@ -83,4 +83,4 @@ Vercel detects pnpm and Turborepo automatically. Give the admin app its own doma
 3. ~~Daily feed~~ ✓ (wired; it fills up once the daily cron runs)
 4. **Chat:** the `messages` table, Supabase Realtime, conversation starters, sticker reactions and the safety menu (`unmatch`, `block_user`, `submit_report`)
 5. **Admin:** the reports queue, users and insights
-6. **Web push:** save each `PushSubscription` in `push_tokens` and send from a Supabase Edge Function. Then run the pilot.
+6. ~~Web push~~ ✓ (setup steps in `supabase/README.md`: keys, the `send-push` Edge Function, the migration and two Vault secrets). Then run the pilot.

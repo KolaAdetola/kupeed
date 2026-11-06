@@ -32,6 +32,10 @@ export function ChatEvidence({ report, messages }: { report: ReportRow; messages
   if (!report.include_chat) return <p className="text-sm text-muted">{c.chatNotIncluded}</p>;
   if (messages.length === 0) return <p className="text-sm text-muted">{c.chatEmpty}</p>;
 
+  const byId = new Map(messages.map((m) => [m.id, m]));
+  const textOf = (m: EvidenceMessage) =>
+    m.kind === "sticker" ? c.sticker(m.sticker ?? "") : (m.body ?? "");
+
   return (
     <ol aria-label={c.evidence} className="flex max-h-96 flex-col gap-2 overflow-y-auto rounded-2xl bg-sunk p-3">
       {messages.map((m) => {
@@ -47,6 +51,12 @@ export function ChatEvidence({ report, messages }: { report: ReportRow; messages
                 reporter ? "bg-card text-ink" : "bg-coral-tint text-ink-fixed",
               )}
             >
+              {m.reply_to && (
+                <span className="mb-1 block border-l-2 border-current/40 pl-2 text-xs opacity-75">
+                  {c.replyTo}:{" "}
+                  {byId.get(m.reply_to) ? `${c.from[byId.get(m.reply_to)!.from]}: ${textOf(byId.get(m.reply_to)!)}` : c.replyUnknown}
+                </span>
+              )}
               {m.kind === "sticker" ? c.sticker(m.sticker ?? "") : m.kind === "starter" ? `${c.starter}: ${m.body ?? ""}` : m.body}
             </span>
           </li>

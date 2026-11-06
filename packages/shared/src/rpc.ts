@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AdminOverview,
+  AdminSafetyInsights,
   AdminUserDetail,
   AdminUserRow,
   DailyFeed,
@@ -119,6 +120,9 @@ export const moderateReport = (
 /** Assigns a report to a moderator (yourself when staffId is omitted) and moves it to "in review". */
 export const assignReport = (sb: Client, reportId: string, staffId?: string) =>
   call<void>(sb, 'assign_report', { p_report: reportId, p_staff: staffId ?? null });
+
+export const adminSafetyInsights = (sb: Client, days = 30) =>
+  call<AdminSafetyInsights>(sb, 'admin_safety_insights', { p_days: days });
 
 export const adminSearchUsers = (
   sb: Client,
