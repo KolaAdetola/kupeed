@@ -51,7 +51,7 @@ export async function LegalDocumentPage({ doc }: { doc: LegalDocument }) {
       <nav aria-label={c.otherDocs} className="mt-6 flex flex-col gap-2 border-t border-line pt-4 text-sm">
         <span className="text-muted">{c.otherDocs}</span>
         {REQUIRED_DOCUMENTS.filter((d) => d !== doc).map((d) => (
-          <Link key={d} href={LEGAL_PATHS[d]} className="font-bold text-coral-text underline underline-offset-4">
+          <Link key={d} href={LEGAL_PATHS[d]} className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
             {c.docs[d].title}
           </Link>
         ))}

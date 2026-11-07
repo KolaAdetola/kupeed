@@ -140,8 +140,8 @@ export function ForgotForm() {
           <Button type="submit" disabled={busy || !email}>
             {busy ? c.forgot.sending : c.forgot.send}
           </Button>
-          <p className="text-center text-sm">
-            <Link href="/sign-in" className="font-bold text-coral-text underline underline-offset-4">
+          <p className="flex justify-center text-sm">
+            <Link href="/sign-in" className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
               {c.forgot.backToLogIn}
             </Link>
           </p>

@@ -39,16 +39,16 @@ export function LoginForm() {
         <EmailField value={email} onChange={setEmail} />
         <PasswordField label={c.password} value={password} onChange={setPassword} mode="current" />
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Link href="/forgot-password" className="self-start text-sm font-bold text-coral-text underline underline-offset-4">
+        <Link href="/forgot-password" className="inline-flex min-h-11 items-center self-start text-sm font-bold text-coral-text underline underline-offset-4">
           {c.logIn.forgot}
         </Link>
         <div className="mt-auto flex flex-col gap-4">
           <Button type="submit" disabled={busy || !email || !password}>
             {busy ? c.logIn.submitting : c.logIn.submit}
           </Button>
-          <p className="text-center text-sm text-muted">
-            {c.logIn.newHere}{" "}
-            <Link href="/sign-up" className="font-bold text-coral-text underline underline-offset-4">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">
+            {c.logIn.newHere}
+            <Link href="/sign-up" className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
               {c.logIn.signUp}
             </Link>
           </p>

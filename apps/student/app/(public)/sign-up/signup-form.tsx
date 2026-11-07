@@ -146,9 +146,9 @@ export function SignUpForm() {
           <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH}>
             {busy ? c.signUp.submitting : c.signUp.submit}
           </Button>
-          <p className="text-center text-sm text-muted">
-            {c.signUp.haveAccount}{" "}
-            <Link href="/sign-in" className="font-bold text-coral-text underline underline-offset-4">
+          <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">
+            {c.signUp.haveAccount}
+            <Link href="/sign-in" className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
               {c.signUp.logIn}
             </Link>
           </p>
