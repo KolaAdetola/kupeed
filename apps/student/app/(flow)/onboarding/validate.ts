@@ -3,7 +3,8 @@ import {
   MAX_INTERESTS,
   MIN_PHOTOS,
   MIN_PROMPTS,
-  latestAdultBirthDate,
+  DEFAULT_MAX_AGE,
+  birthDateProblem,
   type MyProfile,
 } from "@campus/shared";
 
@@ -28,8 +29,15 @@ export function answeredPrompts(d: MyProfile) {
   return d.prompts.filter((p) => p.questionId > 0 && p.answer.trim().length > 0);
 }
 
-/** Mirrors the server's rules so the button state matches. The server still has the last word. */
-export function isStepComplete(step: number, d: MyProfile): boolean {
+/**
+ * Mirrors the server's rules so the button state matches. The server still has the last word.
+ * `birthLocked`: the birth date can't be edited here (Edit profile), so its age range isn't checked.
+ */
+export function isStepComplete(
+  step: number,
+  d: MyProfile,
+  { maxAge = DEFAULT_MAX_AGE, birthLocked = false }: { maxAge?: number; birthLocked?: boolean } = {},
+): boolean {
   switch (step) {
     case 0:
       return d.photos.length >= MIN_PHOTOS;
@@ -39,7 +47,7 @@ export function isStepComplete(step: number, d: MyProfile): boolean {
         name.length >= 1 &&
         name.length <= FIRST_NAME_MAX_LENGTH &&
         Boolean(d.birthDate) &&
-        d.birthDate <= latestAdultBirthDate() &&
+        (birthLocked || birthDateProblem(d.birthDate, maxAge) === null) &&
         d.gender !== null &&
         d.showMe.length > 0 &&
         d.courseId !== null &&
@@ -57,7 +65,7 @@ export function isStepComplete(step: number, d: MyProfile): boolean {
   }
 }
 
-export function firstIncompleteStep(d: MyProfile): number {
-  for (let i = 0; i < STEP_COUNT; i++) if (!isStepComplete(i, d)) return i;
+export function firstIncompleteStep(d: MyProfile, maxAge = DEFAULT_MAX_AGE): number {
+  for (let i = 0; i < STEP_COUNT; i++) if (!isStepComplete(i, d, { maxAge })) return i;
   return STEP_COUNT - 1;
 }

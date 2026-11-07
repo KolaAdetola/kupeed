@@ -190,5 +190,8 @@ insert into public.app_settings (key, value) values
   ('verification_sla_hours',  '24'),
   ('id_image_retention_days', '7'),
   ('match_expiry_days',       '7'),
-  ('daily_suggestions',       '3')
+  ('daily_suggestions',       '3'),
+  ('min_age',                 '18'),   -- fixed: a database trigger refuses to change it
+  ('max_age',                 '35'),
+  ('require_id_verification', 'false')
 on conflict (key) do nothing;

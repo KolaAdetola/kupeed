@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AdminOverview,
+  AgeRules,
   AdminReach,
   AdminSafetyInsights,
   AdminUserDetail,
@@ -53,6 +54,9 @@ export const getDailyQuestion = (sb: Client) => call<DailyQuestion | null>(sb, '
 export const answerDailyQuestion = (sb: Client, questionId: string, option: number) =>
   call<DailyQuestion>(sb, 'answer_daily_question', { p_question: questionId, p_option: option });
 
+/** Needs migration 20261115000000_age_rules.sql; callers fall back to 18 and 35. */
+export const getAgeRules = (sb: Client) => call<AgeRules>(sb, 'get_age_rules');
+
 export const getProfileCard = (sb: Client, userId: string) =>
   call<ProfileCard>(sb, 'get_profile_card', { p_target: userId });
 
@@ -101,6 +105,10 @@ export const adminReach = (sb: Client) => call<AdminReach>(sb, 'admin_reach');
 /** Staff: take down a banner photo (needs migration 20261112000000_profile_banner.sql). */
 export const removeBanner = (sb: Client, userId: string, note: string) =>
   call<void>(sb, 'remove_banner', { p_user: userId, p_note: note });
+
+/** Staff, from the verification queue: closes an under-18 account and rejects the request as "Under 18". */
+export const closeUnderageAccount = (sb: Client, requestId: string, note?: string) =>
+  call<{ ok: boolean }>(sb, 'close_underage_account', { p_request: requestId, p_note: note ?? null });
 
 export const reviewVerification = (
   sb: Client,

@@ -4,6 +4,9 @@ import {
   FIRST_NAME_MAX_LENGTH,
   copy,
   genderLabels,
+  DEFAULT_MAX_AGE,
+  birthDateProblem,
+  earliestBirthDate,
   latestAdultBirthDate,
   showMeLabels,
   yearLabels,
@@ -22,14 +25,18 @@ export function BasicsStep({
   draft,
   catalog,
   birthDateLocked,
+  maxAge = DEFAULT_MAX_AGE,
   onChange,
 }: {
   draft: MyProfile;
   catalog: OnboardingCatalog;
   birthDateLocked: boolean;
+  /** The oldest age allowed (an admin setting). */
+  maxAge?: number;
   onChange: (patch: Partial<MyProfile>) => void;
 }) {
-  const underage = Boolean(draft.birthDate) && draft.birthDate > latestAdultBirthDate();
+  // The date picker can't go past either limit; typing a date by hand still gets a calm message.
+  const problem = birthDateLocked ? null : birthDateProblem(draft.birthDate, maxAge);
 
   function toggleShowMe(g: Gender) {
     const next = draft.showMe.includes(g) ? draft.showMe.filter((x) => x !== g) : [...draft.showMe, g];
@@ -57,16 +64,16 @@ export function BasicsStep({
           type="date"
           autoComplete="bday"
           max={latestAdultBirthDate()}
-          min="1940-01-02"
+          min={earliestBirthDate(maxAge)}
           disabled={birthDateLocked}
           value={draft.birthDate}
           onChange={(e) => onChange({ birthDate: e.target.value })}
-          aria-invalid={underage}
+          aria-invalid={problem !== null}
           className={inputClass}
         />
-        {underage && (
+        {problem && (
           <p role="alert" className="text-sm font-semibold text-coral-text">
-            {c.underage}
+            {problem === "under" ? c.underage : c.tooOld}
           </p>
         )}
       </Field>

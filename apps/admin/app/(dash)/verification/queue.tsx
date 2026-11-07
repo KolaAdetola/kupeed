@@ -2,15 +2,17 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Lock, Upload, X } from "lucide-react";
-import { BUCKETS, reviewVerification } from "@campus/shared";
+import { BUCKETS, adminCopy, closeUnderageAccount, reviewVerification } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Label, Select, Textarea } from "@/components/ui/input";
+import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { loadRules } from "../settings/data";
+
+const ac = adminCopy.ageCheck;
 
 type Request = {
   id: string;
@@ -147,6 +149,7 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [idAge, setIdAge] = useState("");
   const p = request.profiles;
 
   useEffect(() => {
@@ -177,6 +180,24 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
   }
 
   const years = age(p?.profile_private?.birth_date);
+  const idYears = idAge.trim() === "" ? null : Number(idAge);
+  const idKnown = idYears !== null && Number.isInteger(idYears) && idYears >= 0 && idYears <= 99;
+  const mismatch = idKnown && years !== null && idYears !== years;
+  const under = (idKnown && idYears < 18) || (years !== null && years < 18);
+  const alertText =
+    idKnown && idYears < 18 ? ac.idUnder(idYears) : years !== null && years < 18 ? ac.profileUnder(years) : mismatch ? ac.mismatch(idYears!, years!) : null;
+
+  async function closeAccount() {
+    setBusy(true);
+    setError(null);
+    try {
+      await closeUnderageAccount(getSupabase(), request.id, idKnown ? `ID shows ${idYears}` : undefined);
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+    }
+  }
 
   return (
     <Card className="min-w-0 flex-[2_1_520px]">
@@ -217,12 +238,32 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
             </div>
             <dl className="grid grid-cols-2 gap-2 text-sm">
               <div><dt className="text-muted">First name</dt><dd className="font-bold">{p?.first_name ?? "—"}</dd></div>
-              <div><dt className="text-muted">Age</dt><dd className={cn("font-bold", years !== null && years < 18 && "text-coral-deep")}>{years ?? "—"}</dd></div>
+              <div><dt className="text-muted">{ac.profileAge}</dt><dd className={cn("font-bold", (mismatch || (years !== null && years < 18)) && "text-coral-deep")}>{years ?? "—"}</dd></div>
               <div><dt className="text-muted">Course</dt><dd className="font-bold">{p?.courses?.name ?? "—"}</dd></div>
               <div><dt className="text-muted">Year</dt><dd className="font-bold">{p?.year_level ?? "—"}</dd></div>
             </dl>
           </section>
         </div>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="id-age">{ac.idAge}</Label>
+          <Input id="id-age" type="number" inputMode="numeric" min={0} max={99} className="w-32" value={idAge} onChange={(e) => setIdAge(e.target.value)} aria-describedby="id-age-hint" />
+          <p id="id-age-hint" className="text-xs text-muted">{ac.idAgeHint}</p>
+        </div>
+
+        {alertText && (
+          <div role="alert" className="flex flex-col gap-3 rounded-2xl border-2 border-coral-deep bg-coral-tint p-4 text-ink-fixed">
+            <p className="font-bold">{alertText}</p>
+            {under && (
+              <>
+                <p className="text-sm">{ac.suggestion}</p>
+                <Button variant="destructive" className="self-start" disabled={busy} onClick={closeAccount}>
+                  {busy ? ac.closing : ac.closeUnder}
+                </Button>
+              </>
+            )}
+          </div>
+        )}
 
         <div className="grid grid-cols-[repeat(auto-fit,minmax(min(240px,100%),1fr))] gap-4">
           <div className="flex flex-col gap-1.5">

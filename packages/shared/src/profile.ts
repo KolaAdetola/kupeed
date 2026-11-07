@@ -65,6 +65,34 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
   if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
 }
 
+/** The minimum age is fixed. The maximum is a setting admins can change; this is the starting value. */
+export const MIN_AGE = 18;
+export const DEFAULT_MAX_AGE = 35;
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const ymd = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+
+/** Age in whole years on `now`, from a YYYY-MM-DD birth date (no time zones involved). */
+export function ageOn(birthDate: string, now = new Date()): number {
+  const [y, m, d] = birthDate.split('-').map(Number);
+  let age = now.getFullYear() - y;
+  if (now.getMonth() + 1 < m || (now.getMonth() + 1 === m && now.getDate() < d)) age -= 1;
+  return age;
+}
+
+/** The earliest birth date that is still `maxAge` or younger today (someone whose next birthday is tomorrow). */
+export function earliestBirthDate(maxAge = DEFAULT_MAX_AGE, now = new Date()): string {
+  return ymd(new Date(now.getFullYear() - (maxAge + 1), now.getMonth(), now.getDate() + 1));
+}
+
+/** What's wrong with a birth date, if anything. The database trigger is the real check; this just gives the message early. */
+export function birthDateProblem(birthDate: string, maxAge = DEFAULT_MAX_AGE, now = new Date()): 'under' | 'over' | null {
+  if (!birthDate) return null;
+  if (birthDate > latestAdultBirthDate(now)) return 'under';
+  if (birthDate < earliestBirthDate(maxAge, now)) return 'over';
+  return null;
+}
+
 /** Birth date that makes someone exactly 18 today, as YYYY-MM-DD. */
 export function latestAdultBirthDate(now = new Date()): string {
   const d = new Date(now.getFullYear() - 18, now.getMonth(), now.getDate());

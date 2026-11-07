@@ -164,6 +164,12 @@ export interface AdminReach {
   stuck_users: StuckUser[];
 }
 
+/** get_age_rules(): the limits the birthday picker uses. */
+export interface AgeRules {
+  min_age: number;
+  max_age: number;
+}
+
 export interface VerificationQueueItem {
   id: string;
   user_id: string;

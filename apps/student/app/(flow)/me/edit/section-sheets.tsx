@@ -142,7 +142,7 @@ function DraftSheet({
   }
 
   return (
-    <SectionSheet title={c.sections[section]} canSave={isStepComplete(STEP_FOR[section], draft)} onSave={save} onClose={onClose}>
+    <SectionSheet title={c.sections[section]} canSave={isStepComplete(STEP_FOR[section], draft, { birthLocked: true })} onSave={save} onClose={onClose}>
       {section === "basics" && <BasicsStep draft={draft} catalog={catalog} birthDateLocked onChange={patch} />}
       {section === "intent" && <IntentStep draft={draft} catalog={catalog} onChange={patch} />}
       {section === "stickers" && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}

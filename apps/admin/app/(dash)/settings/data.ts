@@ -16,6 +16,7 @@ export const formatWhen = (iso: string) => new Date(iso).toLocaleString("en-NG",
 export const RULES = [
   { key: "verification_sla_hours", min: 1, max: 168, fallback: 24 },
   { key: "id_image_retention_days", min: 1, max: 30, fallback: 7 },
+  { key: "max_age", min: 19, max: 99, fallback: 35 },
   { key: "match_expiry_days", min: 1, max: 30, fallback: 7 },
   { key: "daily_suggestions", min: 1, max: 10, fallback: 3 },
 ] as const;
@@ -32,6 +33,20 @@ export async function saveRule(sb: Client, key: RuleKey, value: number, staffId:
   const { error } = await sb
     .from("app_settings")
     .upsert({ key, value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  fail(error);
+}
+
+/** "Require a student ID for everyone": off by default. A true/false setting, so it isn't one of the numbers above. */
+export async function loadIdRequired(sb: Client): Promise<boolean> {
+  const { data, error } = await sb.from("app_settings").select("value").eq("key", "require_id_verification").maybeSingle();
+  fail(error);
+  return data?.value === true;
+}
+
+export async function saveIdRequired(sb: Client, value: boolean, staffId: string) {
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key: "require_id_verification", value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
   fail(error);
 }
 

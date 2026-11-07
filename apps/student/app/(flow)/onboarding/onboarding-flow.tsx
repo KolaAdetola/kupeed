@@ -6,8 +6,11 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
   RpcError,
+  DEFAULT_MAX_AGE,
+  ageOn,
   completeOnboarding,
   copy,
+  getAgeRules,
   loadMyProfile,
   loadOnboardingCatalog,
   saveBasics,
@@ -19,6 +22,7 @@ import {
   type OnboardingCatalog,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { Button, ErrorNote, Spinner, cx } from "@/components/ui";
 import { BasicsStep } from "./basics-step";
 import { IntentStep, PrivacyStep, PromptsStep, StickersStep } from "./other-steps";
@@ -33,6 +37,7 @@ type Loaded = { profile: MyProfile; catalog: OnboardingCatalog };
 function friendly(e: unknown): string {
   if (e instanceof RpcError) {
     if (e.hint === "age_gate") return c.basics.underage;
+    if (e.hint === "age_max") return c.basics.tooOld;
     return e.message;
   }
   return e instanceof Error ? e.message : c.loadFailed;
@@ -46,6 +51,10 @@ export function OnboardingFlow() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loadError, setLoadError] = useState(false);
+  // The oldest age allowed (an admin setting), and the birthday the student has confirmed in this visit.
+  const [maxAge, setMaxAge] = useState(DEFAULT_MAX_AGE);
+  const [confirmedBirth, setConfirmedBirth] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -53,6 +62,9 @@ export function OnboardingFlow() {
       const sb = getSupabase();
       const profile = await loadMyProfile(sb);
       const catalog = await loadOnboardingCatalog(sb, profile.campusId);
+      // If the limits can't be read, the date picker falls back to 18 and 35 and the database still decides.
+      const rules = await getAgeRules(sb).catch(() => null);
+      if (rules) setMaxAge(rules.max_age);
       // Setup is finished: editing happens on its own screen, not in this wizard.
       if (profile.completed) {
         router.replace("/me/edit");
@@ -61,7 +73,7 @@ export function OnboardingFlow() {
       setLoaded({ profile, catalog });
       setDraft(profile);
       // Students resume where they left off.
-      setStep(firstIncompleteStep(profile));
+      setStep(firstIncompleteStep(profile, rules?.max_age ?? DEFAULT_MAX_AGE));
     } catch {
       setLoadError(true);
     }
@@ -90,7 +102,7 @@ export function OnboardingFlow() {
 
   const { catalog } = loaded;
   const last = step === STEP_COUNT - 1;
-  const ready = isStepComplete(step, draft);
+  const ready = isStepComplete(step, draft, { maxAge });
   const patch = (p: Partial<MyProfile>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
   async function saveStep(): Promise<void> {
@@ -123,6 +135,15 @@ export function OnboardingFlow() {
         await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear });
         break;
     }
+  }
+
+  /** The Continue button. On the basics step, the student first confirms the age we worked out from their birthday. */
+  function onContinue() {
+    if (step === 1 && draft!.birthDate && draft!.birthDate !== confirmedBirth) {
+      setConfirming(true);
+      return;
+    }
+    next();
   }
 
   async function next() {
@@ -191,7 +212,7 @@ export function OnboardingFlow() {
       </div>
 
       {step === 0 && <PhotosStep userId={draft.userId} photos={draft.photos} onChange={(photos) => patch({ photos })} />}
-      {step === 1 && <BasicsStep draft={draft} catalog={catalog} birthDateLocked={false} onChange={patch} />}
+      {step === 1 && <BasicsStep draft={draft} catalog={catalog} birthDateLocked={false} maxAge={maxAge} onChange={patch} />}
       {step === 2 && <IntentStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 3 && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 4 && <PromptsStep draft={draft} catalog={catalog} onChange={patch} />}
@@ -199,10 +220,38 @@ export function OnboardingFlow() {
 
       <div className="sticky bottom-0 -mx-5 flex flex-col gap-3 bg-surface/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         {error && <ErrorNote>{error}</ErrorNote>}
-        <Button onClick={next} disabled={busy || !ready}>
+        <Button onClick={onContinue} disabled={busy || !ready}>
           {busy ? c.saving : last ? c.finish : c.continue}
         </Button>
       </div>
+
+      {confirming && (
+        <BottomSheet
+          title={c.basics.confirm.title}
+          onClose={() => setConfirming(false)}
+          footer={
+            <>
+              <Button
+                onClick={() => {
+                  setConfirmedBirth(draft.birthDate);
+                  setConfirming(false);
+                  next();
+                }}
+              >
+                {c.basics.confirm.yes}
+              </Button>
+              <Button variant="ghost" onClick={() => setConfirming(false)}>
+                {c.basics.confirm.change}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-2 pb-2">
+            <p className="font-display text-4xl font-bold text-indigo dark:text-ink">{c.basics.confirm.age(ageOn(draft.birthDate))}</p>
+            <p className="text-lg text-muted">{c.basics.confirm.body}</p>
+          </div>
+        </BottomSheet>
+      )}
     </div>
   );
 }

@@ -183,7 +183,15 @@ export const copy = {
       coursePlaceholder: 'Pick your course',
       year: 'Year',
       yearPlaceholder: 'Pick your year',
-      underage: 'You need to be 18 or older to use this app.',
+      underage: 'Kupeed is only for students aged 18 and over.',
+      tooOld: 'That doesn’t look right. Check your birthday, or contact support if it’s correct.',
+      confirm: {
+        title: 'Is this right?',
+        age: (n: number) => `You’re ${n}.`,
+        body: 'This can’t be changed later.',
+        yes: 'Yes, that’s right',
+        change: 'Change my birthday',
+      },
     },
     intent: {
       title: 'What are you here for?',
@@ -601,6 +609,18 @@ export const adminCopy = {
       needDays: 'Choose a suspension length between 1 and 365 days.',
     },
   },
+  ageCheck: {
+    idAge: 'Age on the ID',
+    idAgeHint: 'Type the age the ID shows, so it can be checked against the profile.',
+    profileAge: 'Age on profile',
+    mismatch: (id: number, profile: number) => `The ID shows ${id}, but the profile says ${profile}.`,
+    profileUnder: (n: number) => `The profile says ${n}, which is under 18.`,
+    idUnder: (n: number) => `The ID shows ${n}, which is under 18.`,
+    suggestion: 'Kupeed is only for students aged 18 and over.',
+    closeUnder: 'Under 18: suspend and close account',
+    closing: 'Closing…',
+    closed: 'Account closed.',
+  },
   reach: {
     noMatch: { label: 'No match after 14 days', note: (n: number) => `of ${n} students eligible 14+ days` },
     median: { label: 'Median impressions · 7d', note: (n: number) => (n === 0 ? 'Everyone was shown this week' : `${n} not shown at all this week`) },
@@ -836,6 +856,10 @@ export const adminCopy = {
         label: 'Keep ID images for (days)',
         hint: 'ID photos are deleted this long after a decision. Shorter is better for privacy.',
       },
+      max_age: {
+        label: 'Maximum age',
+        hint: 'Birthdays making someone older than this are refused. The minimum age is 18 and can’t be changed.',
+      },
       match_expiry_days: {
         label: 'Match expires after (days)',
         hint: 'A match ends if nobody says hi within this many days.',
@@ -845,6 +869,13 @@ export const adminCopy = {
         hint: 'How many curated people each student sees each morning.',
       },
       range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
+      minAge: { label: 'Minimum age', value: '18', hint: 'Fixed. The database refuses to change it.' },
+      requireId: {
+        label: 'Require a student ID for everyone',
+        hint: 'Off by default. When on, a school email no longer verifies anyone new: every new student has to upload a student ID. Switch it on if you see under-18 sign-ups. People already verified are not affected.',
+        on: 'On',
+        off: 'Off',
+      },
     },
     categories: {
       intro: 'These are the reasons students can choose when they report someone. Categories are switched off, never deleted, so old reports keep their reason.',
