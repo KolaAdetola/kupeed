@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, ChevronRight, LogOut, PauseCircle } from "lucide-react";
+import { ArrowLeft, BadgeCheck, ChevronRight, LogOut, PauseCircle, Trash2 } from "lucide-react";
 import { LEGAL_PATHS, REQUIRED_DOCUMENTS, copy, disablePush } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { ErrorNote, Spinner, cx } from "@/components/ui";
 import { MarketingCard } from "@/app/(app)/me/marketing-card";
 import { NotificationsCard } from "@/app/(app)/me/notifications-card";
@@ -18,6 +19,7 @@ export function SettingsPanel() {
   const [userId, setUserId] = useState<string | null>(null);
   const [paused, setPaused] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     const sb = getSupabase();
@@ -105,6 +107,21 @@ export function SettingsPanel() {
       <button type="button" onClick={signOut} className="flex min-h-12 items-center justify-center gap-2 font-bold text-coral-text">
         <LogOut aria-hidden className="size-5" /> Log out
       </button>
+
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setDeleting(true)}
+        className="flex min-h-14 items-center gap-3 rounded-3xl bg-card px-4 text-left shadow-soft"
+      >
+        <Trash2 aria-hidden className="size-5 text-muted" />
+        <span className="flex flex-1 flex-col">
+          <span className="font-bold">{copy.deleteAccount.row}</span>
+          <span className="text-xs text-muted">{copy.deleteAccount.hint}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 text-muted" />
+      </button>
+      {deleting && <DeleteAccountSheet userId={userId} onClose={() => setDeleting(false)} />}
     </div>
   );
 }
