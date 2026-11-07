@@ -3,7 +3,6 @@
 import { startTransition, useCallback, useEffect, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { MessageCircle } from "lucide-react";
 import {
   copy,
   getDailyFeed,
@@ -18,7 +17,8 @@ import { sleep, usePose } from "@/lib/motion";
 import { DecisionBar, ProfileArticle } from "@/components/match-card";
 import { MatchCelebration } from "@/components/match-celebration";
 import { FeedSkeleton } from "@/components/skeletons";
-import { GrassScene, Heart } from "@/components/illustrations";
+import { CaughtUp } from "@/components/caught-up/caught-up";
+import { Heart } from "@/components/illustrations";
 import { ErrorNote, VerificationPill, buttonClass, cx } from "@/components/ui";
 
 /**
@@ -182,28 +182,6 @@ export function TodayFeed() {
         <MatchCelebration other={match.other} matchId={match.match_id} onClose={() => setMatch(null)} />
       )}
     </>
-  );
-}
-
-function CaughtUp() {
-  const { pose } = usePose();
-  return (
-    <motion.div
-      className="flex flex-col items-center gap-4 text-center"
-      initial={{ opacity: 0, ...pose({ y: 12 }, { y: 0 }) }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.15, duration: 0.26 }}
-    >
-      <GrassScene />
-      <h2 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{copy.today.caughtUp}</h2>
-      <p className="text-muted">{copy.today.caughtUpBody}</p>
-      <Link href="/matches" className="flex w-full items-center gap-3 rounded-3xl bg-card p-4 text-left shadow-soft">
-        <span className="flex size-11 items-center justify-center rounded-2xl bg-coral-tint text-coral-deep">
-          <MessageCircle aria-hidden className="size-5" />
-        </span>
-        <span className="font-bold">Check your chats</span>
-      </Link>
-    </motion.div>
   );
 }
 

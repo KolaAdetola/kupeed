@@ -10,7 +10,7 @@ insert into public.campuses (slug, name, email_domains, timezone)
 values ('nile', 'Nile University of Nigeria', array['nileuniversity.edu.ng'], 'Africa/Lagos')
 on conflict (slug) do nothing;
 
--- TODO: replace with the official hall and course lists from the university.
+-- TODO: replace the hall placeholders with the real halls. Courses are Nile's real programme list (faculty left blank).
 insert into public.halls (campus_id, name)
 select c.id, h.name
 from public.campuses c,
@@ -18,19 +18,112 @@ from public.campuses c,
 where c.slug = 'nile'
 on conflict do nothing;
 
-insert into public.courses (campus_id, name, faculty)
-select c.id, x.name, x.faculty
+insert into public.courses (campus_id, name)
+select c.id, x.name
 from public.campuses c,
-     (values ('Computer Science', '[Faculty]'),
-             ('Software Engineering', '[Faculty]'),
-             ('Mass Communication', '[Faculty]'),
-             ('Economics', '[Faculty]'),
-             ('Law', '[Faculty]'),
-             ('Medicine and Surgery', '[Faculty]'),
-             ('Architecture', '[Faculty]'),
-             ('Accounting', '[Faculty]')) as x(name, faculty)
+     (values
+       ('Chemical Engineering'),
+       ('Civil Engineering'),
+       ('Computer Engineering'),
+       ('Electrical and Electronics Engineering'),
+       ('Information and Communication Engineering'),
+       ('Mechanical Engineering'),
+       ('Mechatronics Engineering'),
+       ('Petroleum and Gas Engineering'),
+       ('Accounting'),
+       ('Architecture'),
+       ('Banking and Finance'),
+       ('Biochemistry'),
+       ('Biology'),
+       ('Biotechnology'),
+       ('Broadcasting'),
+       ('Building'),
+       ('Business Administration'),
+       ('Computer Science'),
+       ('Criminology and Security Studies'),
+       ('Cyber Security'),
+       ('Data Science'),
+       ('Economics'),
+       ('Entrepreneurship'),
+       ('Estate Management'),
+       ('Film and Multimedia Studies'),
+       ('Human Anatomy'),
+       ('Human Physiology'),
+       ('Industrial Chemistry'),
+       ('Information Systems'),
+       ('Information Technology'),
+       ('Logistics and Supply Chain Management'),
+       ('Marketing'),
+       ('Mass Communication'),
+       ('Medical Laboratory Science'),
+       ('Microbiology'),
+       ('Nursing Sciences'),
+       ('Peace Studies and Conflict Resolution'),
+       ('Petroleum Economics and Policy Studies'),
+       ('Political Science and International Relations'),
+       ('Psychology'),
+       ('Public Administration'),
+       ('Public Health'),
+       ('Quantity Surveying'),
+       ('Science Laboratory Technology'),
+       ('Sociology'),
+       ('Software Engineering'),
+       ('Surveying and Geoinformatics'),
+       ('Urban and Regional Planning'),
+       ('Law'),
+       ('Medicine and Surgery')
+     ) as x(name)
 where c.slug = 'nile'
-on conflict do nothing;
+on conflict (campus_id, name) do nothing;
+
+update public.courses c
+set faculty = x.faculty
+from (values
+       ('Medical and Health Sciences', 'Medicine and Surgery'),
+       ('Medical and Health Sciences', 'Human Anatomy'),
+       ('Medical and Health Sciences', 'Human Physiology'),
+       ('Medical and Health Sciences', 'Public Health'),
+       ('Medical and Health Sciences', 'Nursing Sciences'),
+       ('Medical and Health Sciences', 'Medical Laboratory Science'),
+       ('Arts and Social Sciences', 'Economics'),
+       ('Arts and Social Sciences', 'Political Science and International Relations'),
+       ('Arts and Social Sciences', 'Sociology'),
+       ('Arts and Social Sciences', 'Criminology and Security Studies'),
+       ('Arts and Social Sciences', 'Psychology'),
+       ('Arts and Social Sciences', 'Peace Studies and Conflict Resolution'),
+       ('Arts and Social Sciences', 'Mass Communication'),
+       ('Engineering', 'Civil Engineering'),
+       ('Engineering', 'Computer Engineering'),
+       ('Engineering', 'Electrical and Electronics Engineering'),
+       ('Engineering', 'Mechanical Engineering'),
+       ('Engineering', 'Chemical Engineering'),
+       ('Engineering', 'Petroleum and Gas Engineering'),
+       ('Engineering', 'Mechatronics Engineering'),
+       ('Engineering', 'Information and Communication Engineering'),
+       ('Environmental Sciences', 'Architecture'),
+       ('Environmental Sciences', 'Estate Management'),
+       ('Environmental Sciences', 'Urban and Regional Planning'),
+       ('Environmental Sciences', 'Building'),
+       ('Environmental Sciences', 'Quantity Surveying'),
+       ('Management Sciences', 'Accounting'),
+       ('Management Sciences', 'Banking and Finance'),
+       ('Management Sciences', 'Business Administration'),
+       ('Management Sciences', 'Public Administration'),
+       ('Management Sciences', 'Marketing'),
+       ('Management Sciences', 'Entrepreneurship'),
+       ('Science', 'Biology'),
+       ('Science', 'Biotechnology'),
+       ('Science', 'Biochemistry'),
+       ('Science', 'Microbiology'),
+       ('Science', 'Industrial Chemistry'),
+       ('Computing Studies', 'Computer Science'),
+       ('Computing Studies', 'Software Engineering'),
+       ('Computing Studies', 'Cyber Security'),
+       ('Computing Studies', 'Information Technology'),
+       ('Computing Studies', 'Data Science'),
+       ('Law', 'Law')
+     ) as x(faculty, name), public.campuses k
+where k.slug = 'nile' and c.campus_id = k.id and c.name = x.name;
 
 -- Interest stickers ---------------------------------------------------
 insert into public.interest_tags (slug, label, category, sort) values

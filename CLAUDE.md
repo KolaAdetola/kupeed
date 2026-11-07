@@ -42,6 +42,8 @@ Commands: `pnpm dev`, `pnpm dev:student`, `pnpm dev:admin`, `pnpm build`, `pnpm 
 
 13. **Legal consent:** the text of `/terms`, `/privacy` and `/guidelines` is markdown in `apps/student/content/legal/`; versions and dates live in `packages/shared/src/legal.ts` (bump there, add a line to `copy.legal.changes`, and students see the "We've updated our terms" screen via `ConsentGate` in both signed-in layouts). Consent is append-only in `public.consents` (insert/read own only; withdrawing is a new row with `granted = false`): required docs are recorded after the sign-up code is verified, `id_processing` on the ID upload screen, `marketing` from the Me toggle (off by default). Fill in `LEGAL_TOKENS` (operator name, support email) before launch.
 
+14. **Today "all caught up" screen** (`apps/student/components/caught-up/`): time-of-day scene (`partOfDay` in `packages/shared/src/drop.ts`, Lagos time), countdown to the 6am drop (matches the 05:00 UTC cron), campus question of the day (`daily_questions` / `question_answers`, RPC only: `get_daily_question`, `answer_daily_question`; percentages only, hidden until you've answered and 20+ students have, answers are final, no client access to either table), and ONE contextual card (unread chats, then a profile tip; events don't exist yet). No extra profiles, no "someone likes you", no streaks.
+
 ## Voice
 
 - **Playful and warm** in everyday screens: friendly, a little cheeky, with campus-aware humour ("You're all caught up, go touch grass."), chunky coral and sunny visuals, confetti on a match.

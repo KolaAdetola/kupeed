@@ -104,6 +104,15 @@ export interface ReportResult {
   blocked: boolean;
 }
 
+/** get_daily_question(): aggregate only. `results` are whole percentages per option, or null until you've answered and enough students have. */
+export interface DailyQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  my_option: number | null;
+  results: number[] | null;
+}
+
 // ---- Admin ---------------------------------------------------------------
 
 export interface AdminOverview {

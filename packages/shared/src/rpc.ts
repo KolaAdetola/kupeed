@@ -6,6 +6,7 @@ import type {
   AdminUserDetail,
   AdminUserRow,
   DailyFeed,
+  DailyQuestion,
   Decision,
   DecisionResult,
   MatchSummary,
@@ -45,6 +46,12 @@ export const submitIdVerification = (sb: Client, path: string) =>
 export const getMyVerification = (sb: Client) => call<MyVerification | null>(sb, 'get_my_verification');
 
 export const getDailyFeed = (sb: Client) => call<DailyFeed>(sb, 'get_daily_feed');
+
+/** Needs migration 20261111000000_daily_question.sql. Null when there's no question today. */
+export const getDailyQuestion = (sb: Client) => call<DailyQuestion | null>(sb, 'get_daily_question');
+
+export const answerDailyQuestion = (sb: Client, questionId: string, option: number) =>
+  call<DailyQuestion>(sb, 'answer_daily_question', { p_question: questionId, p_option: option });
 
 export const getProfileCard = (sb: Client, userId: string) =>
   call<ProfileCard>(sb, 'get_profile_card', { p_target: userId });

@@ -105,6 +105,24 @@ body {
   animation-timing-function: ease-in-out;
 }
 
+/* The "all caught up" scene. Ambient loops only: transform and opacity. */
+@keyframes scene-rise { from { transform: translateY(34px); opacity: 0.4; } to { transform: translateY(0); opacity: 1; } }
+@keyframes scene-drift { from { transform: translateX(-70px); } to { transform: translateX(340px); } }
+@keyframes scene-sway { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes scene-star { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
+@keyframes scene-zzz { 0% { transform: translate(0, 0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(10px, -22px); opacity: 0; } }
+@keyframes scene-wiggle { 0%, 55%, 100% { transform: rotate(0deg); } 62% { transform: rotate(-9deg); } 72% { transform: rotate(8deg); } 82% { transform: rotate(-5deg); } 92% { transform: rotate(3deg); } }
+.scene-rise { animation: scene-rise 1.4s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.scene-cloud { animation: scene-drift 38s linear infinite; }
+.scene-grass { transform-box: fill-box; transform-origin: 50% 100%; animation: scene-sway 2.8s ease-in-out infinite; }
+.scene-star { animation: scene-star 2.4s ease-in-out infinite; }
+.scene-zzz { animation: scene-zzz 3s ease-in-out infinite; }
+.scene-wiggle { transform-origin: 50% 60%; animation: scene-wiggle 3.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .scene-rise, .scene-cloud, .scene-grass, .scene-star, .scene-zzz, .scene-wiggle { animation: none; }
+  .scene-zzz { opacity: 1; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   /* Keep a quick fade, drop the movement. */
   ::view-transition-old(.tab-forward), ::view-transition-old(.tab-back) { animation: 100ms ease-in both vt-fade reverse; }

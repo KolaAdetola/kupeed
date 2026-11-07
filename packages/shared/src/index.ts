@@ -5,6 +5,7 @@ export * from './copy';
 export * from './profile';
 export * from './profile-strength';
 export * from './legal';
+export * from './drop';
 export * from './chat';
 export * from './push';
 export * from './auth';
