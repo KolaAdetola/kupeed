@@ -50,6 +50,49 @@ export async function saveIdRequired(sb: Client, value: boolean, staffId: string
   fail(error);
 }
 
+// ---- Who can join (year levels) ----------------------------------------------------
+
+export type YearOverview = { allowed: string[]; counts: Record<string, number>; waitlist: number };
+
+/** Staff-only function: which levels are open, how many students are at each, and how many asked to be told. */
+export async function loadYearOverview(sb: Client): Promise<YearOverview> {
+  const { data, error } = await sb.rpc("admin_year_overview");
+  fail(error);
+  return data as YearOverview;
+}
+
+export type YearSettings = { advanceDate: string; restrictedFlag: boolean };
+
+export async function loadYearSettings(sb: Client): Promise<YearSettings> {
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["year_advance_date", "require_id_for_restricted_levels"]);
+  fail(error);
+  const m = new Map((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value]));
+  return { advanceDate: String(m.get("year_advance_date") ?? ""), restrictedFlag: m.get("require_id_for_restricted_levels") === true };
+}
+
+/** Writes one setting. The database checks who is allowed and writes the audit log line for the allowed levels. */
+export async function saveSetting(sb: Client, key: string, value: unknown, staffId: string) {
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key, value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  fail(error);
+}
+
+/** For the verification queue: which levels are closed, and whether to ask for the admission year on the ID. */
+export async function loadYearRules(sb: Client): Promise<{ allowed: string[]; flagOn: boolean }> {
+  const { data, error } = await sb
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["allowed_year_levels", "require_id_for_restricted_levels"]);
+  fail(error);
+  const m = new Map((data ?? []).map((r: { key: string; value: unknown }) => [r.key, r.value]));
+  const allowed = m.get("allowed_year_levels");
+  return { allowed: Array.isArray(allowed) ? (allowed as string[]) : ["300L", "400L", "500L", "PG"], flagOn: m.get("require_id_for_restricted_levels") === true };
+}
+
 // ---- Report categories -----------------------------------------------------------
 
 export type Category = {

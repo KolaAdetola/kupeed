@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Check, Lock, Upload, X } from "lucide-react";
-import { BUCKETS, adminCopy, closeUnderageAccount, reviewVerification } from "@campus/shared";
+import { BUCKETS, adminCopy, closeUnderageAccount, levelForAdmissionYear, reviewVerification } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { loadRules } from "../settings/data";
+import { loadRules, loadYearRules } from "../settings/data";
 
 const ac = adminCopy.ageCheck;
 
@@ -56,6 +56,8 @@ export function VerificationQueue() {
   // Both come from Settings → Verification rules; these are only the starting values.
   const [SLA_HOURS, setSlaHours] = useState(24);
   const [retentionDays, setRetentionDays] = useState(7);
+  // Year levels that are open, and whether reviewers should check the admission year on the ID against them.
+  const [yearRules, setYearRules] = useState<{ allowed: string[]; flagOn: boolean }>({ allowed: [], flagOn: false });
 
   useEffect(() => {
     loadRules(getSupabase())
@@ -64,6 +66,9 @@ export function VerificationQueue() {
         setRetentionDays(r.id_image_retention_days);
       })
       .catch(() => {}); // keep the defaults if settings can't be read
+    loadYearRules(getSupabase())
+      .then(setYearRules)
+      .catch(() => {});
   }, []);
 
   const load = useCallback(async () => {
@@ -135,14 +140,24 @@ export function VerificationQueue() {
               })}
             </ul>
           </Card>
-          {selected && <ReviewPanel key={selected.id} request={selected} retentionDays={retentionDays} onDone={load} />}
+          {selected && <ReviewPanel key={selected.id} request={selected} retentionDays={retentionDays} yearRules={yearRules} onDone={load} />}
         </div>
       )}
     </>
   );
 }
 
-function ReviewPanel({ request, retentionDays, onDone }: { request: Request; retentionDays: number; onDone: () => void }) {
+function ReviewPanel({
+  request,
+  retentionDays,
+  yearRules,
+  onDone,
+}: {
+  request: Request;
+  retentionDays: number;
+  yearRules: { allowed: string[]; flagOn: boolean };
+  onDone: () => void;
+}) {
   const [idUrl, setIdUrl] = useState<string | null>(null);
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [reason, setReason] = useState("");
@@ -150,6 +165,7 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [idAge, setIdAge] = useState("");
+  const [admission, setAdmission] = useState("");
   const p = request.profiles;
 
   useEffect(() => {
@@ -186,6 +202,11 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
   const under = (idKnown && idYears < 18) || (years !== null && years < 18);
   const alertText =
     idKnown && idYears < 18 ? ac.idUnder(idYears) : years !== null && years < 18 ? ac.profileUnder(years) : mismatch ? ac.mismatch(idYears!, years!) : null;
+
+  // An admission year on the ID that puts the student at a level that isn't open yet.
+  const admissionYear = admission.trim() === "" ? null : Number(admission);
+  const impliedLevel = admissionYear !== null && Number.isInteger(admissionYear) && admissionYear > 1990 ? levelForAdmissionYear(admissionYear) : null;
+  const closedFlag = yearRules.flagOn && impliedLevel !== null && yearRules.allowed.length > 0 && !yearRules.allowed.includes(impliedLevel);
 
   async function closeAccount() {
     setBusy(true);
@@ -250,6 +271,20 @@ function ReviewPanel({ request, retentionDays, onDone }: { request: Request; ret
           <Input id="id-age" type="number" inputMode="numeric" min={0} max={99} className="w-32" value={idAge} onChange={(e) => setIdAge(e.target.value)} aria-describedby="id-age-hint" />
           <p id="id-age-hint" className="text-xs text-muted">{ac.idAgeHint}</p>
         </div>
+
+        {yearRules.flagOn && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="admission-year">{ac.admissionYear}</Label>
+            <Input id="admission-year" type="number" inputMode="numeric" min={1990} max={2100} className="w-32" value={admission} onChange={(e) => setAdmission(e.target.value)} aria-describedby="admission-year-hint" />
+            <p id="admission-year-hint" className="text-xs text-muted">{ac.admissionYearHint}</p>
+          </div>
+        )}
+
+        {closedFlag && (
+          <div role="alert" className="rounded-2xl border-2 border-coral-deep bg-coral-tint p-4 font-bold text-ink-fixed">
+            {ac.closedFlag(admissionYear!, impliedLevel!)}
+          </div>
+        )}
 
         {alertText && (
           <div role="alert" className="flex flex-col gap-3 rounded-2xl border-2 border-coral-deep bg-coral-tint p-4 text-ink-fixed">

@@ -2,7 +2,9 @@
 
 import {
   FIRST_NAME_MAX_LENGTH,
+  closedLevels,
   copy,
+  listLevels,
   genderLabels,
   DEFAULT_MAX_AGE,
   birthDateProblem,
@@ -26,6 +28,10 @@ export function BasicsStep({
   catalog,
   birthDateLocked,
   maxAge = DEFAULT_MAX_AGE,
+  yearLocked = false,
+  allowedYears,
+  onNotify,
+  notified = false,
   onChange,
 }: {
   draft: MyProfile;
@@ -33,10 +39,19 @@ export function BasicsStep({
   birthDateLocked: boolean;
   /** The oldest age allowed (an admin setting). */
   maxAge?: number;
+  /** The year level can't be edited here (Edit profile): it's locked after setup. */
+  yearLocked?: boolean;
+  /** The year levels that are open right now. Left out, every level is shown as open. */
+  allowedYears?: YearLevel[];
+  /** "Notify me when it opens" for a level that's closed (onboarding only). */
+  onNotify?: () => void;
+  notified?: boolean;
   onChange: (patch: Partial<MyProfile>) => void;
 }) {
   // The date picker can't go past either limit; typing a date by hand still gets a calm message.
   const problem = birthDateLocked ? null : birthDateProblem(draft.birthDate, maxAge);
+
+  const closed = allowedYears ? closedLevels(allowedYears) : [];
 
   function toggleShowMe(g: Gender) {
     const next = draft.showMe.includes(g) ? draft.showMe.filter((x) => x !== g) : [...draft.showMe, g];
@@ -110,20 +125,34 @@ export function BasicsStep({
         </select>
       </Field>
 
-      <Field label={c.year} htmlFor="year">
+      <Field label={c.year} htmlFor="year" hint={yearLocked ? c.yearLocked : undefined}>
         <select
           id="year"
+          disabled={yearLocked}
           value={draft.yearLevel ?? ""}
           onChange={(e) => onChange({ yearLevel: (e.target.value || null) as YearLevel | null })}
           className={inputClass}
         >
           <option value="">{c.yearPlaceholder}</option>
-          {YEARS.map((y) => (
-            <option key={y} value={y}>
-              {yearLabels[y]}
-            </option>
-          ))}
+          {YEARS.map((y) => {
+            const isClosed = closed.includes(y);
+            return (
+              <option key={y} value={y} disabled={isClosed}>
+                {isClosed ? c.yearClosedOption(yearLabels[y]) : yearLabels[y]}
+              </option>
+            );
+          })}
         </select>
+        {!yearLocked && closed.length > 0 && (
+          <div className="flex flex-col items-start gap-2">
+            <p className="text-sm text-muted">{c.yearOpensLater(listLevels(closed))}</p>
+            {onNotify && (
+              <button type="button" onClick={onNotify} disabled={notified} className="min-h-11 text-sm font-bold text-coral-text underline underline-offset-4 disabled:no-underline">
+                {notified ? copy.yearGate.notified : copy.yearGate.notify}
+              </button>
+            )}
+          </div>
+        )}
       </Field>
     </div>
   );

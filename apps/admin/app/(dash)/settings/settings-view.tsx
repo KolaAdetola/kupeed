@@ -9,6 +9,7 @@ import { AnnouncementsSection } from "./announcements-section";
 import { CategoriesSection } from "./categories-section";
 import { RulesSection } from "./rules-section";
 import { TeamSection } from "./team-section";
+import { WhoCanJoinSection } from "./who-can-join-section";
 
 const c = adminCopy.settings;
 type Tab = keyof typeof c.tabs;
@@ -44,6 +45,7 @@ export function SettingsView() {
       <Card className="max-w-4xl">
         <CardContent id="settings-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "rules" && <RulesSection />}
+          {tab === "who" && <WhoCanJoinSection />}
           {tab === "categories" && <CategoriesSection />}
           {tab === "announcements" && <AnnouncementsSection />}
           {tab === "team" && <TeamSection />}

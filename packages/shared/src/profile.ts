@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
+import { setMyYearLevel } from './year';
 import { BUCKETS, compressImage, ownedPath } from './storage';
 import { DEFAULT_BANNER, type Banner, type Gender, type Intent, type YearLevel } from './types';
 
@@ -192,7 +193,7 @@ export async function saveBasics(
     gender: Gender;
     showMe: Gender[];
     courseId: string;
-    yearLevel: YearLevel;
+    yearLevel: YearLevel | null; // null = leave it alone (the year is locked after setup)
   },
 ) {
   // Birth date first: the 18+ check lives in a database trigger.
@@ -207,10 +208,12 @@ export async function saveBasics(
       gender: v.gender,
       show_me: v.showMe,
       course_id: v.courseId,
-      year_level: v.yearLevel,
     })
     .eq('id', userId);
   fail(error);
+  // The year level isn't a column students can write: it goes through a function that refuses a closed
+  // level and refuses once setup is done.
+  if (v.yearLevel) await setMyYearLevel(sb, v.yearLevel);
 }
 
 export async function saveIntent(sb: Client, userId: string, intent: Intent) {

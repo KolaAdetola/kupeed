@@ -11,6 +11,9 @@ import {
   completeOnboarding,
   copy,
   getAgeRules,
+  getYearStatus,
+  setYearWaitlist,
+  type YearLevel,
   loadMyProfile,
   loadOnboardingCatalog,
   saveBasics,
@@ -38,6 +41,7 @@ function friendly(e: unknown): string {
   if (e instanceof RpcError) {
     if (e.hint === "age_gate") return c.basics.underage;
     if (e.hint === "age_max") return c.basics.tooOld;
+    if (e.hint === "year_level_closed") return c.basics.yearClosed;
     return e.message;
   }
   return e instanceof Error ? e.message : c.loadFailed;
@@ -55,6 +59,9 @@ export function OnboardingFlow() {
   const [maxAge, setMaxAge] = useState(DEFAULT_MAX_AGE);
   const [confirmedBirth, setConfirmedBirth] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  // Which year levels are open (null = couldn't be read, so don't disable anything; the database still decides).
+  const [allowedYears, setAllowedYears] = useState<YearLevel[] | null>(null);
+  const [notified, setNotified] = useState(false);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -65,6 +72,11 @@ export function OnboardingFlow() {
       // If the limits can't be read, the date picker falls back to 18 and 35 and the database still decides.
       const rules = await getAgeRules(sb).catch(() => null);
       if (rules) setMaxAge(rules.max_age);
+      const years = await getYearStatus(sb).catch(() => null);
+      if (years) {
+        setAllowedYears(years.allowed);
+        setNotified(years.waitlisted);
+      }
       // Setup is finished: editing happens on its own screen, not in this wizard.
       if (profile.completed) {
         router.replace("/me/edit");
@@ -165,7 +177,7 @@ export function OnboardingFlow() {
       }
       const target = Math.min(...res.missing.map((k) => STEP_FOR_MISSING[k] ?? 0));
       setStep(Number.isFinite(target) ? target : 0);
-      setError(c.stillMissing);
+      setError(res.missing.includes("year_level_closed") ? c.basics.yearClosed : c.stillMissing);
       window.scrollTo({ top: 0 });
     } catch (e) {
       setError(friendly(e));
@@ -212,7 +224,23 @@ export function OnboardingFlow() {
       </div>
 
       {step === 0 && <PhotosStep userId={draft.userId} photos={draft.photos} onChange={(photos) => patch({ photos })} />}
-      {step === 1 && <BasicsStep draft={draft} catalog={catalog} birthDateLocked={false} maxAge={maxAge} onChange={patch} />}
+      {step === 1 && <BasicsStep
+          draft={draft}
+          catalog={catalog}
+          birthDateLocked={false}
+          maxAge={maxAge}
+          allowedYears={allowedYears ?? undefined}
+          notified={notified}
+          onNotify={async () => {
+            try {
+              await setYearWaitlist(getSupabase(), draft.userId, true);
+              setNotified(true);
+            } catch {
+              setError(copy.yearGate.failed);
+            }
+          }}
+          onChange={patch}
+        />}
       {step === 2 && <IntentStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 3 && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 4 && <PromptsStep draft={draft} catalog={catalog} onChange={patch} />}

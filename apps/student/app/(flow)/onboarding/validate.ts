@@ -20,6 +20,7 @@ export const STEP_FOR_MISSING: Record<string, number> = {
   show_me: 1,
   course: 1,
   year_level: 1,
+  year_level_closed: 1,
   intent: 2,
   interests: 3,
   prompts: 4,

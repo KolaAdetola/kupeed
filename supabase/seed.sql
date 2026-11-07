@@ -193,5 +193,8 @@ insert into public.app_settings (key, value) values
   ('daily_suggestions',       '3'),
   ('min_age',                 '18'),   -- fixed: a database trigger refuses to change it
   ('max_age',                 '35'),
-  ('require_id_verification', 'false')
+  ('require_id_verification', 'false'),
+  ('allowed_year_levels',     '["300L","400L","500L","PG"]'),
+  ('year_advance_date',       '"2027-09-01"'),
+  ('require_id_for_restricted_levels', 'false')
 on conflict (key) do nothing;
