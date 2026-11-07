@@ -19,10 +19,25 @@ self.addEventListener("activate", (event) => {
 
 // Page navigations: network first, offline page if there's no connection.
 // Everything else goes straight to the network (Supabase data must stay fresh).
+// The offline page is saved once at install, so after a redesign people who already have the app would keep seeing the
+// old one. Whenever a page loads fine, quietly refresh that copy, at most once an hour.
+let lastRefresh = 0;
+function refreshOfflinePage() {
+  const now = Date.now();
+  if (now - lastRefresh < 60 * 60 * 1000) return;
+  lastRefresh = now;
+  caches.open(CACHE).then((cache) => cache.add(OFFLINE_URL)).catch(() => {});
+}
+
 self.addEventListener("fetch", (event) => {
   if (event.request.mode !== "navigate") return;
   event.respondWith(
-    fetch(event.request).catch(() => caches.match(OFFLINE_URL)),
+    fetch(event.request)
+      .then((response) => {
+        if (response.ok) refreshOfflinePage();
+        return response;
+      })
+      .catch(() => caches.match(OFFLINE_URL)),
   );
 });
 
