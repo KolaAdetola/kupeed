@@ -71,10 +71,12 @@ function SpotRow({ spot, canEdit, onResult }: { spot: AdminSpot; canEdit: boolea
   const [tags, setTags] = useState(spot.tags.join(", "));
   const [icon, setIcon] = useState(spot.icon);
   const [active, setActive] = useState(spot.is_active);
+  const [sponsored, setSponsored] = useState(spot.is_sponsored);
+  const [deal, setDeal] = useState(spot.deal ?? "");
   const [busy, setBusy] = useState(false);
 
   const dirty =
-    name !== spot.name || description !== spot.description || tags !== spot.tags.join(", ") || icon !== spot.icon || active !== spot.is_active;
+    name !== spot.name || description !== spot.description || tags !== spot.tags.join(", ") || icon !== spot.icon || active !== spot.is_active || sponsored !== spot.is_sponsored || deal !== (spot.deal ?? "");
 
   async function save() {
     if (name.trim().length < 2 || name.trim().length > 60) return onResult(null, k.nameInvalid);
@@ -82,7 +84,7 @@ function SpotRow({ spot, canEdit, onResult }: { spot: AdminSpot; canEdit: boolea
     if (list.length > 4) return onResult(null, k.tooManyTags);
     setBusy(true);
     try {
-      await saveSpot(getSupabase(), spot.id, { name: name.trim(), description: description.trim(), tags: list, icon, is_active: active });
+      await saveSpot(getSupabase(), spot.id, { name: name.trim(), description: description.trim(), tags: list, icon, is_active: active, is_sponsored: sponsored, deal: sponsored && deal.trim() ? deal.trim() : null });
       await onResult(c.saved, null);
     } catch (e) {
       await onResult(null, (e as Error).message);
@@ -120,9 +122,19 @@ function SpotRow({ spot, canEdit, onResult }: { spot: AdminSpot; canEdit: boolea
           </p>
         </div>
       </div>
+      {sponsored && (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={`spot-deal-${spot.id}`}>{adminCopy.campusAdmin.spotsExtra.deal}</Label>
+          <Input id={`spot-deal-${spot.id}`} disabled={!canEdit} maxLength={60} value={deal} onChange={(e) => setDeal(e.target.value)} aria-describedby={`spot-deal-hint-${spot.id}`} />
+          <p id={`spot-deal-hint-${spot.id}`} className="text-xs text-muted">{adminCopy.campusAdmin.spotsExtra.dealHint}</p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
         <Checkbox checked={active} disabled={!canEdit} onChange={setActive}>
           {k.active}
+        </Checkbox>
+        <Checkbox checked={sponsored} disabled={!canEdit} onChange={setSponsored}>
+          {adminCopy.campusAdmin.spotsExtra.sponsored}
         </Checkbox>
         {canEdit && (
           <Button className="ml-auto" disabled={!dirty || busy} onClick={save}>

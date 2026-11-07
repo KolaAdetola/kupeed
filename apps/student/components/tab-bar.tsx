@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, MessageCircle, Shield, User } from "lucide-react";
+import { CalendarDays, Home, MessageCircle, User } from "lucide-react";
 import { transitionTypesFor } from "@/lib/tab-transitions";
 import { cx } from "@/components/ui";
 
 const TABS = [
   { href: "/today", label: "Today", icon: Home },
   { href: "/matches", label: "Matches", icon: MessageCircle },
-  { href: "/safety", label: "Safety", icon: Shield },
+  { href: "/campus", label: "Campus", icon: CalendarDays },
   { href: "/me", label: "Me", icon: User },
 ];
 

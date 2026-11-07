@@ -9,5 +9,7 @@ export * from './drop';
 export * from './year';
 export * from './chat';
 export * from './meetup';
+export * from './campus';
+export * from './safety';
 export * from './push';
 export * from './auth';

@@ -95,16 +95,16 @@ export async function loadYearRules(sb: Client): Promise<{ allowed: string[]; fl
 
 // ---- Meetup spots -------------------------------------------------------------------------
 
-export type AdminSpot = { id: string; campus_id: string; name: string; description: string; tags: string[]; icon: string; sort: number; is_active: boolean };
+export type AdminSpot = { id: string; campus_id: string; name: string; description: string; tags: string[]; icon: string; sort: number; is_active: boolean; is_sponsored: boolean; deal: string | null };
 
 /** Staff read every spot, active or not. Students only ever see the active ones. */
 export async function loadSpots(sb: Client): Promise<AdminSpot[]> {
-  const { data, error } = await sb.from("meetup_spots").select("id, campus_id, name, description, tags, icon, sort, is_active").order("sort").order("name");
+  const { data, error } = await sb.from("meetup_spots").select("id, campus_id, name, description, tags, icon, sort, is_active, is_sponsored, deal").order("sort").order("name");
   fail(error);
   return (data ?? []) as AdminSpot[];
 }
 
-export async function saveSpot(sb: Client, id: string, patch: Partial<Pick<AdminSpot, "name" | "description" | "tags" | "icon" | "is_active">>) {
+export async function saveSpot(sb: Client, id: string, patch: Partial<Pick<AdminSpot, "name" | "description" | "tags" | "icon" | "is_active" | "is_sponsored" | "deal">>) {
   const { error } = await sb.from("meetup_spots").update(patch).eq("id", id);
   fail(error);
 }
@@ -112,6 +112,64 @@ export async function saveSpot(sb: Client, id: string, patch: Partial<Pick<Admin
 export async function addSpot(sb: Client, spot: { campus_id: string; name: string; description: string; tags: string[]; icon: string }, sort: number) {
   const { error } = await sb.from("meetup_spots").insert({ ...spot, sort });
   fail(error);
+}
+
+// ---- Campus tab (events, the first-social vote, security number) ------------------------------------
+
+export type AdminEvent = {
+  id: string; campus_id: string; title: string; description: string; venue: string; starts_at: string; ends_at: string | null;
+  price_naira: number; capacity: number | null; stickers: string[]; status: "draft" | "published" | "cancelled";
+};
+export type AdminPoll = { id: string; campus_id: string; title: string; options: string[]; closes_at: string; is_active: boolean };
+export type CampusCounts = { events: Record<string, number>; polls: Record<string, number[]> };
+
+export async function loadCampusRow(sb: Client): Promise<{ id: string; name: string; security_phone: string | null } | null> {
+  const { data, error } = await sb.from("campuses").select("id, name, security_phone").eq("is_active", true).order("name").limit(1);
+  fail(error);
+  return ((data ?? [])[0] as { id: string; name: string; security_phone: string | null }) ?? null;
+}
+export async function saveSecurityPhone(sb: Client, campusId: string, phone: string | null) {
+  const { error } = await sb.from("campuses").update({ security_phone: phone }).eq("id", campusId);
+  fail(error);
+}
+export async function loadEvents(sb: Client): Promise<AdminEvent[]> {
+  const { data, error } = await sb
+    .from("campus_events")
+    .select("id, campus_id, title, description, venue, starts_at, ends_at, price_naira, capacity, stickers, status")
+    .order("starts_at", { ascending: false });
+  fail(error);
+  return (data ?? []) as AdminEvent[];
+}
+export async function addEvent(sb: Client, e: Omit<AdminEvent, "id">) {
+  const { error } = await sb.from("campus_events").insert(e);
+  fail(error);
+}
+export async function saveEvent(sb: Client, id: string, patch: Partial<Omit<AdminEvent, "id" | "campus_id">>) {
+  const { error } = await sb.from("campus_events").update(patch).eq("id", id);
+  fail(error);
+}
+export async function loadPolls(sb: Client): Promise<AdminPoll[]> {
+  const { data, error } = await sb
+    .from("social_polls")
+    .select("id, campus_id, title, options, closes_at, is_active")
+    .order("created_at", { ascending: false })
+    .limit(5);
+  fail(error);
+  return (data ?? []) as AdminPoll[];
+}
+export async function addPoll(sb: Client, p: Omit<AdminPoll, "id">) {
+  const { error } = await sb.from("social_polls").insert(p);
+  fail(error);
+}
+export async function savePoll(sb: Client, id: string, patch: Partial<Pick<AdminPoll, "is_active">>) {
+  const { error } = await sb.from("social_polls").update(patch).eq("id", id);
+  fail(error);
+}
+/** Headcounts only. Nobody, staff included, can see who RSVPed or how anyone voted. */
+export async function loadCampusCounts(sb: Client): Promise<CampusCounts> {
+  const { data, error } = await sb.rpc("admin_campus_counts");
+  fail(error);
+  return (data ?? { events: {}, polls: {} }) as CampusCounts;
 }
 
 // ---- Report categories -----------------------------------------------------------

@@ -94,6 +94,7 @@
   --shadow-lifted: 0 10px 30px rgb(45 42 110 / 0.14);
   --shadow-chunky-coral: 0 5px 0 #c2402d;
   --shadow-chunky-indigo: 0 5px 0 #15133a;
+  --shadow-chunky-mint: 0 5px 0 #1f9c83;
 
   /* Motion */
   --animate-badge-bounce: badge-bounce 0.8s cubic-bezier(0.3, 1.4, 0.5, 1) both;

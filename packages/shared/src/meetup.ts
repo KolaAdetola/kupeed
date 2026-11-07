@@ -19,6 +19,9 @@ export interface MeetupSpot {
   description: string;
   tags: string[];
   icon: SpotIcon;
+  /** A paid-for place: shows a "Sponsored" pill and the deal. */
+  is_sponsored: boolean;
+  deal: string | null;
 }
 
 export interface MeetupPlan {
@@ -60,7 +63,7 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
 export async function loadMeetupSpots(sb: Client): Promise<MeetupSpot[]> {
   const { data, error } = await sb
     .from('meetup_spots')
-    .select('id, name, description, tags, icon')
+    .select('id, name, description, tags, icon, is_sponsored, deal')
     .eq('is_active', true)
     .order('sort')
     .order('name');

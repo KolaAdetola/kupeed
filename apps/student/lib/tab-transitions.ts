@@ -1,5 +1,5 @@
-/** The tabs that slide when you switch between them, in left-to-right order. Safety is deliberately not here. */
-export const ANIMATED_TABS = ["/today", "/matches", "/me"];
+/** The tabs that slide when you switch between them, in left-to-right order. Safety and the Campus sub-pages are deliberately not here. */
+export const ANIMATED_TABS = ["/today", "/matches", "/campus", "/me"];
 
 /**
  * Which way to slide when going from the current page to a tab, or nothing. A trip that starts or

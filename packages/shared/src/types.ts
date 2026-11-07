@@ -122,6 +122,8 @@ export interface DailyQuestion {
   options: string[];
   my_option: number | null;
   results: number[] | null;
+  /** How many students answered. Only present once the results are. */
+  answered?: number | null;
 }
 
 // ---- Admin ---------------------------------------------------------------
