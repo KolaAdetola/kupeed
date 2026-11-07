@@ -18,6 +18,10 @@ import { TypingDots } from "@/components/typing-dots";
 import { PlanCard } from "@/components/meetup/plan-card";
 import { PlanSheet } from "@/components/meetup/plan-sheet";
 import { useToast } from "@/components/toast";
+import { GameCard, GameResultCard } from "@/components/games/game-card";
+import { PlaySheet } from "@/components/games/play-sheet";
+import { isOpen, type GameType } from "@campus/shared";
+import { takeDraft } from "@/components/games/helpers";
 import { useChat } from "./use-chat";
 
 const c = copy.chat;
@@ -31,6 +35,13 @@ export function ChatRoom({ matchId }: { matchId: string }) {
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  // A suggested opener left by a game ("Talk about the 8am thing"). It goes in the chat box, not into the chat.
+  const [prefill, setPrefill] = useState<string | null>(null);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read once when the chat opens
+    setPrefill(takeDraft(matchId));
+  }, [matchId]);
   const toast = useToast(4200);
   // A clock for the plan cards, so an invite that has passed stops offering Accept.
   const [now, setNow] = useState(() => Date.now());
@@ -199,6 +210,14 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                     <PlanCard key={m.id} plan={plan} name={match.other.first_name} mine={m.sender_id === me} now={now} onChanged={chat.refreshPlans} onNotice={toast.show} />
                   ) : null;
                 }
+                if (m.kind === "game_invite" || m.kind === "game_result") {
+                  const game = chat.games.find((g) => g.id === m.game_session_id);
+                  if (m.kind === "game_invite") {
+                    // The invite message becomes the live card for its game. It shows once the game has loaded.
+                    return game ? <GameCard key={m.id} session={game} meId={me} name={match.other.first_name} onUpdate={chat.upsertGame} /> : null;
+                  }
+                  return <GameResultCard key={m.id} session={game} text={m.body ?? ""} mine={m.sender_id === me} />;
+                }
                 return (
                   <MessageBubble
                     key={m.id}
@@ -247,6 +266,9 @@ export function ChatRoom({ matchId }: { matchId: string }) {
         </div>
         <Composer
           onTyping={chat.notifyTyping}
+          prefill={prefill}
+          onPlay={() => setPlaying(true)}
+          onPrefillUsed={() => setPrefill(null)}
           trayOpenByDefault={messages.length === 0}
           onSendText={withReply((body: string, reply) => chat.sendMessage(body, reply))}
           onSendSticker={withReply((slug: string, reply) => chat.sendStickerMessage(slug, reply))}
@@ -271,6 +293,15 @@ export function ChatRoom({ matchId }: { matchId: string }) {
         {header}
         {body}
       </div>
+      {playing && match && (
+        <PlaySheet
+          matchId={matchId}
+          name={match.other.first_name}
+          openTypes={chat.games.filter(isOpen).map((g) => g.game_type) as GameType[]}
+          onClose={() => setPlaying(false)}
+          onInvited={chat.upsertGame}
+        />
+      )}
       {planning && (
         <PlanSheet matchId={matchId} onClose={() => setPlanning(false)} onSent={chat.refreshPlans} />
       )}

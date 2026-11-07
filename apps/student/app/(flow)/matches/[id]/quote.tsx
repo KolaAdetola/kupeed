@@ -12,6 +12,7 @@ export function snippetOf(m: ChatMessage): string {
     return `${s?.glyph ?? ""} ${c.reply.stickerSnippet(s?.label ?? m.sticker ?? "")}`.trim();
   }
   if (m.kind === "meetup") return copy.meetup.cardTitle;
+  if (m.kind === "game_invite" || m.kind === "game_result") return m.body ?? "";
   return m.body ?? "";
 }
 

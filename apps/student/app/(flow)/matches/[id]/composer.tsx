@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Send, Smile, X } from "lucide-react";
+import { Dices, Send, Smile, X } from "lucide-react";
 import { MESSAGE_MAX_LENGTH, STICKERS, copy, loadStarters, type ConversationStarter } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ErrorNote, cx } from "@/components/ui";
@@ -21,6 +21,9 @@ export function Composer({
   reply,
   onCancelReply,
   onTyping,
+  prefill,
+  onPrefillUsed,
+  onPlay,
 }: {
   onSendText: (body: string) => Promise<SendProblem | null>;
   onSendSticker: (slug: string) => Promise<SendProblem | null>;
@@ -31,6 +34,11 @@ export function Composer({
   onCancelReply: () => void;
   /** Called as they type, so the other person can see the "typing…" dots. */
   onTyping?: () => void;
+  /** A suggested opener to put in the box (not sent). Used once, then onPrefillUsed is called. */
+  prefill?: string | null;
+  onPrefillUsed?: () => void;
+  /** Opens the "Play together" sheet. */
+  onPlay?: () => void;
 }) {
   const [text, setText] = useState("");
   const [tray, setTray] = useState(trayOpenByDefault);
@@ -38,6 +46,15 @@ export function Composer({
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<SendProblem | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // A game can leave a suggested opener ("Talk about the 8am thing"): put it in the box and let them edit it.
+  useEffect(() => {
+    if (!prefill) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time suggestion
+    setText(prefill);
+    inputRef.current?.focus();
+    onPrefillUsed?.();
+  }, [prefill, onPrefillUsed]);
 
   // Start typing straight away once a reply is chosen.
   useEffect(() => {
@@ -136,12 +153,23 @@ export function Composer({
       )}
 
       <form onSubmit={submit} className="flex items-end gap-2">
+        {onPlay && (
+          <button
+            type="button"
+            aria-label={copy.games.playButton}
+            aria-haspopup="dialog"
+            onClick={onPlay}
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-coral-tint text-ink-fixed"
+          >
+            <Dices aria-hidden className="size-6" />
+          </button>
+        )}
         <button
           type="button"
           aria-label={c.tray.open}
           aria-expanded={tray}
           onClick={() => setTray((t) => !t)}
-          className={cx("flex size-12 shrink-0 items-center justify-center rounded-full", tray ? "bg-sunny text-ink-fixed" : "bg-card text-indigo shadow-soft dark:text-ink")}
+          className={cx("flex size-11 shrink-0 items-center justify-center rounded-full", tray ? "bg-sunny text-ink-fixed" : "bg-card text-indigo shadow-soft dark:text-ink")}
         >
           <Smile aria-hidden className="size-6" />
         </button>

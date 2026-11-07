@@ -5,6 +5,7 @@ import {
   CHAT_PAGE_SIZE,
   RpcError,
   clearReaction,
+  getMatchGames,
   getMatchMeetups,
   getMyMatches,
   loadMessages,
@@ -18,6 +19,7 @@ import {
   type ChatMessage,
   type ChatReaction,
   type ConversationStarter,
+  type GameSession,
   type MatchSummary,
   type MeetupPlan,
 } from "@campus/shared";
@@ -55,6 +57,8 @@ export function useChat(matchId: string) {
   const [peerTyping, setPeerTyping] = useState(false);
   // Meetup plans in this chat, for the invite cards.
   const [plans, setPlans] = useState<MeetupPlan[]>([]);
+  // Games in this chat, for the game cards.
+  const [games, setGames] = useState<GameSession[]>([]);
 
   const meRef = useRef<string | null>(null);
   const knownIds = useRef<Set<string>>(new Set());
@@ -100,6 +104,19 @@ export function useChat(matchId: string) {
     }
   }, [matchId]);
 
+  const refreshGames = useCallback(async () => {
+    try {
+      setGames(await getMatchGames(getSupabase(), matchId));
+    } catch {
+      /* the cards keep what they had; a missing migration just means no games */
+    }
+  }, [matchId]);
+
+  /** Put one session (for example the answer to an invite) in place without waiting for Realtime. */
+  const upsertGame = useCallback((g: GameSession) => {
+    setGames((cur) => [...cur.filter((x) => x.id !== g.id), g].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)));
+  }, []);
+
   const load = useCallback(async () => {
     try {
       const sb = getSupabase();
@@ -121,12 +138,13 @@ export function useChat(matchId: string) {
       setHasMore(page.length === CHAT_PAGE_SIZE);
       setReactions(await loadReactions(sb, page.map((m) => m.id)));
       refreshPlans();
+      refreshGames();
       setStatus("ready");
       markSeen();
     } catch {
       setStatus("error");
     }
-  }, [matchId, markSeen, refreshPlans]);
+  }, [matchId, markSeen, refreshPlans, refreshGames]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
@@ -144,6 +162,7 @@ export function useChat(matchId: string) {
         const m = p.new as ChatMessage;
         setMessages((cur) => merge(cur, [m]));
         if (m.kind === "meetup") refreshPlans();
+        if (m.kind === "game_invite" || m.kind === "game_result") refreshGames();
         if (m.sender_id !== meRef.current) {
           setPeerTyping(false); // their message arrived, so they're no longer typing it
           markSeen();
@@ -157,6 +176,9 @@ export function useChat(matchId: string) {
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "meetup_plans", filter: `match_id=eq.${matchId}` }, () => {
         refreshPlans(); // accepted, declined or cancelled by the other person
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "game_sessions", filter: `match_id=eq.${matchId}` }, () => {
+        refreshGames(); // a move, an answer to an invite, or the end of a game
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, (p) => {
         // Not filterable by match, so ignore reactions to messages from other chats.
@@ -187,7 +209,7 @@ export function useChat(matchId: string) {
       document.removeEventListener("visibilitychange", onVisible);
       sb.removeChannel(channel);
     };
-  }, [matchId, markSeen, refreshPlans]);
+  }, [matchId, markSeen, refreshPlans, refreshGames]);
 
   // "Typing…" is a private broadcast channel: nothing is stored, and no message text is ever sent on it.
   // It only works once the typing policies in 20261108000000_typing_realtime.sql are applied; until
@@ -311,6 +333,8 @@ export function useChat(matchId: string) {
     notifyTyping,
     plans,
     refreshPlans,
+    games,
+    upsertGame,
     reactions,
     findQuoted,
     hasMore,
