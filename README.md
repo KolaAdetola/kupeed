@@ -62,8 +62,10 @@ Create **two Vercel projects** from the same repo:
 
 | Project | Root Directory | Environment variables |
 |---|---|---|
-| student | `apps/student` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
-| admin | `apps/admin` | same two |
+| student | `apps/student` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only: without it, notifications can't be turned on) |
+| admin | `apps/admin` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+
+These are `NEXT_PUBLIC_` values baked in at build time, so redeploy after changing one. Never put a service-role key or the VAPID private key in Vercel: the private key and `WEBHOOK_SECRET` belong in the `send-push` Edge Function's secrets.
 
 Vercel detects pnpm and Turborepo automatically. Give the admin app its own domain, and consider Vercel's password protection on top of the staff login.
 
