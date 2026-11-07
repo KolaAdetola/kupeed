@@ -1,20 +1,21 @@
 -- =====================================================================
 -- Kupeed · Seed data
 -- Run after the initial migration (`supabase db reset` runs it locally).
--- Anything in [brackets] is a placeholder to replace with real values.
 -- =====================================================================
 
 -- Campus --------------------------------------------------------------
--- TODO: replace with the university's real student email domain(s).
+-- The school email domain(s) that count as verified. Nile's is below; change it if you add another campus.
 insert into public.campuses (slug, name, email_domains, timezone)
 values ('nile', 'Nile University of Nigeria', array['nileuniversity.edu.ng'], 'Africa/Lagos')
 on conflict (slug) do nothing;
 
--- TODO: replace the hall placeholders with the real halls. Courses are Nile's real programme list (faculty left blank).
+-- Halls: add the real halls of residence in the Supabase table editor (public.halls) or with an insert like the one below.
+-- No placeholder names are seeded, so nothing like "[Hall 1]" can ever reach students. Hall is optional and hidden by default.
+--   insert into public.halls (campus_id, name) select id, 'Hall name' from public.campuses where slug = 'nile';
 insert into public.halls (campus_id, name)
 select c.id, h.name
 from public.campuses c,
-     (values ('[Hall 1]'), ('[Hall 2]'), ('[Hall 3]'), ('[Hall 4]'), ('Off-campus')) as h(name)
+     (values ('Off-campus')) as h(name)
 where c.slug = 'nile'
 on conflict do nothing;
 
