@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { copy, getMyMatches, getProfileCard, type ProfileCard } from "@campus/shared";
+import { useCouple } from "@/components/couples/couple-provider";
+import { MakeOfficialSheet } from "@/components/couples/make-official-sheet";
 import { getSupabase } from "@/lib/supabase/client";
 import { ProfileView } from "@/components/profile-view/profile-view";
 import { Button, ErrorNote, Spinner, buttonClass } from "@/components/ui";
@@ -18,6 +20,8 @@ export function MatchProfile({ matchId }: { matchId: string }) {
   const [matchedDays, setMatchedDays] = useState<number | undefined>();
   const [failed, setFailed] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
+  const [officialOpen, setOfficialOpen] = useState(false);
+  const { status: couple, loaded: coupleLoaded } = useCouple();
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -70,8 +74,16 @@ export function MatchProfile({ matchId }: { matchId: string }) {
         mode={{ kind: "match", backHref: `/matches/${matchId}`, chatHref: `/matches/${matchId}`, onSafety: () => setSafetyOpen(true) }}
       />
       {safetyOpen && (
-        <SafetySheet other={card} matchId={matchId} onClose={() => setSafetyOpen(false)} onLeave={() => router.replace("/matches")} />
+        <SafetySheet
+          other={card}
+          matchId={matchId}
+          onClose={() => setSafetyOpen(false)}
+          onLeave={() => router.replace("/matches")}
+          // Only when neither of you is already in a couple (the database checks the other person too).
+          onOfficial={coupleLoaded && !couple ? () => { setSafetyOpen(false); setOfficialOpen(true); } : undefined}
+        />
       )}
+      {officialOpen && <MakeOfficialSheet matchId={matchId} other={card} onClose={() => setOfficialOpen(false)} onSent={() => router.replace(`/matches/${matchId}`)} />}
     </>
   );
 }

@@ -68,7 +68,9 @@ export type DailyFeed =
       remaining: number;
       cards: FeedCard[];
     }
-  | { state: 'not_eligible'; verification_status: VerificationStatus; cards: [] };
+  | { state: 'not_eligible'; verification_status: VerificationStatus; cards: [] }
+  /** In an active couple: no feed, and Today sends them to Us. */
+  | { state: 'in_couple'; cards: [] };
 
 export interface DecisionResult {
   matched: boolean;
@@ -83,7 +85,7 @@ export interface MatchSummary {
   is_new: boolean;
   other: ProfileCard;
   last_message: {
-    kind: 'text' | 'sticker' | 'starter' | 'meetup' | 'game_invite' | 'game_result';
+    kind: 'text' | 'sticker' | 'starter' | 'meetup' | 'game_invite' | 'game_result' | 'couple_request';
     body: string | null;
     sticker: string | null;
     from_me: boolean;

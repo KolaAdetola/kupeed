@@ -6,6 +6,7 @@ export const BUCKETS = {
   photos: 'profile-photos',
   studentIds: 'student-ids',
   evidence: 'report-evidence',
+  coupleMemories: 'couple-memories',
 } as const;
 
 export function ownedPath(userId: string, ext: string) {

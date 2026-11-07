@@ -2,6 +2,7 @@
 
 import { startTransition, useCallback, useEffect, useState, ViewTransition } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   copy,
@@ -19,7 +20,7 @@ import { MatchCelebration } from "@/components/match-celebration";
 import { FeedSkeleton } from "@/components/skeletons";
 import { CaughtUp } from "@/components/caught-up/caught-up";
 import { Heart } from "@/components/illustrations";
-import { ErrorNote, VerificationPill, buttonClass, cx } from "@/components/ui";
+import { ErrorNote, Spinner, VerificationPill, buttonClass, cx } from "@/components/ui";
 
 /**
  * How a card arrives and leaves. All under 300ms; with "reduce motion" on, only the opacity
@@ -84,7 +85,7 @@ export function TodayFeed() {
   }, [load]);
 
   async function decide(decision: Decision) {
-    if (!feed || feed.state === "not_eligible" || busy) return;
+    if (!feed || feed.state === "not_eligible" || feed.state === "in_couple" || busy) return;
     const card = feed.cards[0];
     setBusy(true);
     setError(null);
@@ -110,6 +111,8 @@ export function TodayFeed() {
   if (!feed) return <FeedSkeleton />;
 
   if (feed.state === "not_eligible") return <NotEligible status={feed.verification_status} />;
+  // In a couple there is no feed: Today hands over to Us.
+  if (feed.state === "in_couple") return <ToUs />;
 
   const card = feed.cards[0];
   const seen = feed.total - feed.remaining;
@@ -203,4 +206,13 @@ function NotEligible({ status }: { status: VerificationStatus }) {
       </Link>
     </div>
   );
+}
+
+/** Couples mode: there's no daily feed, so go to Us. */
+function ToUs() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace("/us");
+  }, [router]);
+  return <Spinner />;
 }

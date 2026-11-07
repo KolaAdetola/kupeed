@@ -11,6 +11,7 @@ export * from './chat';
 export * from './meetup';
 export * from './campus';
 export * from './games';
+export * from './couples';
 export * from './safety';
 export * from './push';
 export * from './auth';

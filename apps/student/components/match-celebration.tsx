@@ -15,7 +15,7 @@ const CONFETTI_COLORS = ["#FF6B57", "#FFC94D", "#2EC4A6"]; // coral, sunny, mint
 const AT = { arrow: 0.25, hit: 0.7, text: 0.85, actions: 1.15 };
 
 /** An arrow pointing right: cream shaft, sunny head, coral feathers. */
-function Arrow({ className }: { className?: string }) {
+export function Arrow({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 150 28" className={className} aria-hidden>
       <path d="M14 14 H124" stroke="#FFF8F0" strokeWidth="4" strokeLinecap="round" />
@@ -37,10 +37,13 @@ export function MatchCelebration({
   other,
   matchId,
   onClose,
+  text,
 }: {
   other: ProfileCard;
   matchId: string;
   onClose: () => void;
+  /** Different words for the same moment (Couples mode). Left out, it says "Kupeed struck" for a new match. */
+  text?: { title: string; body: string; action: string; href: string; close: string };
 }) {
   const reduce = useReducedMotion();
   const { pose } = usePose();
@@ -108,9 +111,9 @@ export function MatchCelebration({
         transition={{ delay: at(AT.text), duration: 0.28 }}
       >
         <h1 id="match-title" className="font-display text-5xl font-bold">
-          {copy.match.title}
+          {text?.title ?? copy.match.title}
         </h1>
-        <p className="mt-2 text-[#D6D3F2]">{copy.match.body(other.first_name)}</p>
+        <p className="mt-2 text-[#D6D3F2]">{text?.body ?? copy.match.body(other.first_name)}</p>
       </motion.div>
 
       {/* The two photos slide in from the sides and meet in the middle. */}
@@ -160,11 +163,11 @@ export function MatchCelebration({
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: at(AT.actions), duration: 0.28 }}
       >
-        <Link href={`/matches/${matchId}`} className={buttonClass("primary")}>
-          {copy.match.sayHi}
+        <Link href={text?.href ?? `/matches/${matchId}`} className={buttonClass("primary")}>
+          {text?.action ?? copy.match.sayHi}
         </Link>
         <button ref={closeRef} type="button" onClick={onClose} className="min-h-11 font-semibold underline underline-offset-4">
-          {copy.match.keepBrowsing}
+          {text?.close ?? copy.match.keepBrowsing}
         </button>
       </motion.div>
     </div>

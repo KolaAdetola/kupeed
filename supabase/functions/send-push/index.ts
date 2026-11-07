@@ -267,6 +267,21 @@ async function announcements(): Promise<Outcome> {
   return { sent, removed };
 }
 
+// ---- clean-up job: remove couple photo files ---------------------------------------
+// The database deletes expired couple memories and queues their photo paths in couple_file_purge. SQL can't
+// reliably delete files from storage, so this job does it through the Storage API, then clears the queue.
+async function purgeCoupleFiles(): Promise<Outcome> {
+  const { data, error } = await db.from("couple_file_purge").select("path").limit(500);
+  if (error) throw new Error(error.message);
+  const paths = (data ?? []).map((r: { path: string }) => r.path);
+  if (paths.length === 0) return { sent: 0, removed: 0, skipped: "no files to remove" };
+  const { error: rmError } = await db.storage.from("couple-memories").remove(paths);
+  if (rmError) throw new Error(rmError.message);
+  const { error: delError } = await db.from("couple_file_purge").delete().in("path", paths);
+  if (delError) throw new Error(delError.message);
+  return { sent: 0, removed: paths.length };
+}
+
 // ---- entry point ----------------------------------------------------------------
 
 Deno.serve(async (req) => {
@@ -290,6 +305,7 @@ Deno.serve(async (req) => {
     let outcome: Outcome = { sent: 0, removed: 0, skipped: "nothing to do" };
     if (body.job === "daily_drop") outcome = await dailyDrop();
     else if (body.job === "announcements") outcome = await announcements();
+    else if (body.job === "purge_couple_files") outcome = await purgeCoupleFiles();
     else if (body.type === "INSERT" && body.id && body.table === "messages") outcome = await newMessage(body.id);
     else if (body.type === "INSERT" && body.id && body.table === "matches") outcome = await newMatch(body.id);
 

@@ -19,6 +19,7 @@ import { PlanCard } from "@/components/meetup/plan-card";
 import { PlanSheet } from "@/components/meetup/plan-sheet";
 import { useToast } from "@/components/toast";
 import { GameCard, GameResultCard } from "@/components/games/game-card";
+import { CoupleCard } from "@/components/couples/couple-card";
 import { PlaySheet } from "@/components/games/play-sheet";
 import { isOpen, type GameType } from "@campus/shared";
 import { takeDraft } from "@/components/games/helpers";
@@ -209,6 +210,9 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                   return plan ? (
                     <PlanCard key={m.id} plan={plan} name={match.other.first_name} mine={m.sender_id === me} now={now} onChanged={chat.refreshPlans} onNotice={toast.show} />
                   ) : null;
+                }
+                if (m.kind === "couple_request" && m.couple_id) {
+                  return <CoupleCard key={m.id} coupleId={m.couple_id} meId={me} name={match.other.first_name} matchId={matchId} />;
                 }
                 if (m.kind === "game_invite" || m.kind === "game_result") {
                   const game = chat.games.find((g) => g.id === m.game_session_id);

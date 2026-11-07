@@ -11,7 +11,7 @@ import { RpcError } from './rpc';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
 
-export type MessageKind = 'text' | 'sticker' | 'starter' | 'meetup' | 'game_invite' | 'game_result';
+export type MessageKind = 'text' | 'sticker' | 'starter' | 'meetup' | 'game_invite' | 'game_result' | 'couple_request';
 
 export interface ChatMessage {
   id: string;
@@ -27,6 +27,8 @@ export interface ChatMessage {
   plan_id: string | null;
   /** For a game card or result: the game session it belongs to. */
   game_session_id: string | null;
+  /** For a "make it official" card: the couple it belongs to. */
+  couple_id: string | null;
   created_at: string;
   read_at: string | null;
 }
@@ -78,7 +80,7 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
   if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
 }
 
-const MESSAGE_COLUMNS = 'id, match_id, sender_id, kind, body, sticker, starter_id, reply_to, plan_id, game_session_id, created_at, read_at';
+const MESSAGE_COLUMNS = 'id, match_id, sender_id, kind, body, sticker, starter_id, reply_to, plan_id, game_session_id, couple_id, created_at, read_at';
 
 /** Newest page first from the database, returned oldest-to-newest so it can be rendered as-is. */
 export async function loadMessages(sb: Client, matchId: string, before?: string): Promise<ChatMessage[]> {

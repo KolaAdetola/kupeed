@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, EyeOff, Flag, HeartCrack, X } from "lucide-react";
+import { Ban, EyeOff, Flag, Heart, HeartCrack, X } from "lucide-react";
 import { blockUser, copy, hideUser, unmatch, type ProfileCard } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { Button, ErrorNote } from "@/components/ui";
@@ -21,11 +21,14 @@ export function SafetySheet({
   matchId,
   onClose,
   onLeave,
+  onOfficial,
 }: {
   other: ProfileCard;
   matchId: string;
   onClose: () => void;
   onLeave: () => void;
+  /** Offered from a match's profile when neither of you is in a couple: opens "Make it official?". */
+  onOfficial?: () => void;
 }) {
   const [view, setView] = useState<View>("menu");
   const [busy, setBusy] = useState(false);
@@ -90,6 +93,19 @@ export function SafetySheet({
             </div>
             <p className="text-muted">{c.intro}</p>
             <ul className="flex flex-col gap-2">
+              {onOfficial && (
+                <li>
+                  <button type="button" onClick={onOfficial} className="flex w-full items-start gap-3 rounded-3xl bg-card p-4 text-left shadow-soft">
+                    <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-coral-tint text-ink-fixed">
+                      <Heart aria-hidden className="size-5" />
+                    </span>
+                    <span className="flex flex-col gap-0.5">
+                      <span className="font-bold">{copy.couples.official.menu}</span>
+                      <span className="text-sm text-muted">{copy.couples.official.body(other.first_name)}</span>
+                    </span>
+                  </button>
+                </li>
+              )}
               {options.map((o) => (
                 <li key={o.view}>
                   <button

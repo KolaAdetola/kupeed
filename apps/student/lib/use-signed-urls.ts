@@ -12,7 +12,7 @@ const TTL_SECONDS = 60 * 60;
  * the session, so scrolling back and forth doesn't re-download anything.
  * Storage policies decide which photos the student may see.
  */
-export function useSignedUrls(paths: (string | null | undefined)[]) {
+export function useSignedUrls(paths: (string | null | undefined)[], bucket: string = BUCKETS.photos) {
   const key = paths.filter(Boolean).join("|");
   const [urls, setUrls] = useState<Record<string, string>>({});
 
@@ -38,7 +38,7 @@ export function useSignedUrls(paths: (string | null | undefined)[]) {
     }
 
     getSupabase()
-      .storage.from(BUCKETS.photos)
+      .storage.from(bucket)
       .createSignedUrls(missing, TTL_SECONDS)
       .then(({ data }) => {
         for (const item of data ?? []) {
@@ -52,7 +52,7 @@ export function useSignedUrls(paths: (string | null | undefined)[]) {
     return () => {
       cancelled = true;
     };
-  }, [key]);
+  }, [key, bucket]);
 
   return urls;
 }

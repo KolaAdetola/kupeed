@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CalendarDays, Home, MessageCircle, User } from "lucide-react";
+import { CalendarDays, Heart, Home, MessageCircle, User } from "lucide-react";
 import { transitionTypesFor } from "@/lib/tab-transitions";
 import { cx } from "@/components/ui";
+import { useCouple } from "@/components/couples/couple-provider";
+import { copy } from "@campus/shared";
 
 const TABS = [
   { href: "/today", label: "Today", icon: Home },
@@ -24,7 +26,18 @@ export function TabBarFallback() {
   return <TabNav path="" />;
 }
 
+/** Students in an active couple get Us and Chat instead of Today and Matches; Chat opens their conversation. */
 function TabNav({ path }: { path: string }) {
+  const { status } = useCouple();
+  const tabs =
+    status?.status === "active"
+      ? [
+          { href: "/us", label: copy.couples.tabs.us, icon: Heart },
+          { href: `/matches/${status.match_id}`, label: copy.couples.tabs.chat, icon: MessageCircle },
+          { href: "/campus", label: copy.couples.tabs.campus, icon: CalendarDays },
+          { href: "/me", label: copy.couples.tabs.me, icon: User },
+        ]
+      : TABS;
   return (
     <nav
       aria-label="Main"
@@ -32,7 +45,7 @@ function TabNav({ path }: { path: string }) {
       style={{ viewTransitionName: "tab-bar" }}
       className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mx-auto grid max-w-md grid-cols-4 rounded-[28px] bg-card p-2 shadow-lifted"
     >
-      {TABS.map(({ href, label, icon: Icon }) => {
+      {tabs.map(({ href, label, icon: Icon }) => {
         const active = path === href || path.startsWith(`${href}/`);
         return (
           <Link
