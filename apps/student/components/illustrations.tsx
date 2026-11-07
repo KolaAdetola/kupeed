@@ -44,21 +44,3 @@ export function Character({ body, skin, hair = "short", className, label }: Char
     </svg>
   );
 }
-
-export function GrassScene() {
-  return (
-    <div className="relative h-64 w-full overflow-hidden rounded-[36px] bg-mint-tint" aria-hidden>
-      <div className="absolute top-6 right-8 size-16 rounded-full bg-sunny" />
-      <Sparkle className="absolute top-10 left-10 size-6 animate-float" />
-      <div className="absolute -right-5 -bottom-10 -left-5 h-36 rounded-t-[50%] bg-mint" />
-      <svg viewBox="0 0 240 120" className="absolute bottom-10 left-1/2 w-56 -translate-x-1/2">
-        <rect x="40" y="62" width="140" height="44" rx="22" fill="#FF6B57" />
-        <circle cx="196" cy="70" r="28" fill="#8D5A3B" />
-        <path d="M170 62 C172 38 224 36 224 62 C216 52 182 52 170 62Z" fill="#1E1B4B" />
-        <path d="M186 74 q4 -3 8 0 M200 74 q4 -3 8 0" stroke="#1E1B4B" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <path d="M190 84 Q198 90 206 84" stroke="#1E1B4B" strokeWidth="3" fill="none" strokeLinecap="round" />
-        <rect x="0" y="80" width="56" height="18" rx="9" fill="#2D2A6E" />
-      </svg>
-    </div>
-  );
-}
