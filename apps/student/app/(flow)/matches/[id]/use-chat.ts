@@ -5,6 +5,7 @@ import {
   CHAT_PAGE_SIZE,
   RpcError,
   clearReaction,
+  getMatchMeetups,
   getMyMatches,
   loadMessages,
   loadMessagesByIds,
@@ -18,6 +19,7 @@ import {
   type ChatReaction,
   type ConversationStarter,
   type MatchSummary,
+  type MeetupPlan,
 } from "@campus/shared";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
@@ -51,6 +53,8 @@ export function useChat(matchId: string) {
   // Only messages NOT in here are new arrivals, and only those get the pop-in animation.
   const [settledIds, setSettledIds] = useState<ReadonlySet<string>>(() => new Set());
   const [peerTyping, setPeerTyping] = useState(false);
+  // Meetup plans in this chat, for the invite cards.
+  const [plans, setPlans] = useState<MeetupPlan[]>([]);
 
   const meRef = useRef<string | null>(null);
   const knownIds = useRef<Set<string>>(new Set());
@@ -88,6 +92,14 @@ export function useChat(matchId: string) {
     if (document.visibilityState === "visible") markRead(getSupabase(), matchId).catch(() => {});
   }, [matchId]);
 
+  const refreshPlans = useCallback(async () => {
+    try {
+      setPlans(await getMatchMeetups(getSupabase(), matchId));
+    } catch {
+      /* the cards keep what they had; a missing migration just means no plans */
+    }
+  }, [matchId]);
+
   const load = useCallback(async () => {
     try {
       const sb = getSupabase();
@@ -108,12 +120,13 @@ export function useChat(matchId: string) {
       setSettledIds(new Set(page.map((m) => m.id)));
       setHasMore(page.length === CHAT_PAGE_SIZE);
       setReactions(await loadReactions(sb, page.map((m) => m.id)));
+      refreshPlans();
       setStatus("ready");
       markSeen();
     } catch {
       setStatus("error");
     }
-  }, [matchId, markSeen]);
+  }, [matchId, markSeen, refreshPlans]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
@@ -130,6 +143,7 @@ export function useChat(matchId: string) {
       .on("postgres_changes", { event: "INSERT", ...msgFilter }, (p) => {
         const m = p.new as ChatMessage;
         setMessages((cur) => merge(cur, [m]));
+        if (m.kind === "meetup") refreshPlans();
         if (m.sender_id !== meRef.current) {
           setPeerTyping(false); // their message arrived, so they're no longer typing it
           markSeen();
@@ -140,6 +154,9 @@ export function useChat(matchId: string) {
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, (p) => {
         if ((p.new as { ended_at: string | null }).ended_at) setStatus("ended");
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "meetup_plans", filter: `match_id=eq.${matchId}` }, () => {
+        refreshPlans(); // accepted, declined or cancelled by the other person
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "message_reactions" }, (p) => {
         // Not filterable by match, so ignore reactions to messages from other chats.
@@ -170,7 +187,7 @@ export function useChat(matchId: string) {
       document.removeEventListener("visibilitychange", onVisible);
       sb.removeChannel(channel);
     };
-  }, [matchId, markSeen]);
+  }, [matchId, markSeen, refreshPlans]);
 
   // "Typing…" is a private broadcast channel: nothing is stored, and no message text is ever sent on it.
   // It only works once the typing policies in 20261108000000_typing_realtime.sql are applied; until
@@ -292,6 +309,8 @@ export function useChat(matchId: string) {
     settledIds,
     peerTyping,
     notifyTyping,
+    plans,
+    refreshPlans,
     reactions,
     findQuoted,
     hasMore,

@@ -63,7 +63,9 @@ export async function updateSession(request: NextRequest) {
     return redirect;
   };
 
-  if (!signedIn && !PUBLIC_PATHS.includes(path)) return redirectTo("/welcome");
+  // /p/<token> is the public share page a student sends to a trusted friend: no account needed.
+  const isPublic = PUBLIC_PATHS.includes(path) || path.startsWith("/p/");
+  if (!signedIn && !isPublic) return redirectTo("/welcome");
   if (signedIn && AUTH_ONLY_PATHS.includes(path)) return redirectTo("/today");
 
   return response;

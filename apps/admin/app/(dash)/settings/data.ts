@@ -93,6 +93,27 @@ export async function loadYearRules(sb: Client): Promise<{ allowed: string[]; fl
   return { allowed: Array.isArray(allowed) ? (allowed as string[]) : ["300L", "400L", "500L", "PG"], flagOn: m.get("require_id_for_restricted_levels") === true };
 }
 
+// ---- Meetup spots -------------------------------------------------------------------------
+
+export type AdminSpot = { id: string; campus_id: string; name: string; description: string; tags: string[]; icon: string; sort: number; is_active: boolean };
+
+/** Staff read every spot, active or not. Students only ever see the active ones. */
+export async function loadSpots(sb: Client): Promise<AdminSpot[]> {
+  const { data, error } = await sb.from("meetup_spots").select("id, campus_id, name, description, tags, icon, sort, is_active").order("sort").order("name");
+  fail(error);
+  return (data ?? []) as AdminSpot[];
+}
+
+export async function saveSpot(sb: Client, id: string, patch: Partial<Pick<AdminSpot, "name" | "description" | "tags" | "icon" | "is_active">>) {
+  const { error } = await sb.from("meetup_spots").update(patch).eq("id", id);
+  fail(error);
+}
+
+export async function addSpot(sb: Client, spot: { campus_id: string; name: string; description: string; tags: string[]; icon: string }, sort: number) {
+  const { error } = await sb.from("meetup_spots").insert({ ...spot, sort });
+  fail(error);
+}
+
 // ---- Report categories -----------------------------------------------------------
 
 export type Category = {

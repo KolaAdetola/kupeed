@@ -83,7 +83,7 @@ export interface MatchSummary {
   is_new: boolean;
   other: ProfileCard;
   last_message: {
-    kind: 'text' | 'sticker' | 'starter';
+    kind: 'text' | 'sticker' | 'starter' | 'meetup';
     body: string | null;
     sticker: string | null;
     from_me: boolean;

@@ -1,10 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, MessageCircle, Shield } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarHeart, MessageCircle, Shield } from "lucide-react";
 import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { Character } from "@/components/illustrations";
@@ -15,6 +15,9 @@ import { snippetOf } from "./quote";
 import { usePose } from "@/lib/motion";
 import { SafetySheet } from "./safety-sheet";
 import { TypingDots } from "@/components/typing-dots";
+import { PlanCard } from "@/components/meetup/plan-card";
+import { PlanSheet } from "@/components/meetup/plan-sheet";
+import { useToast } from "@/components/toast";
 import { useChat } from "./use-chat";
 
 const c = copy.chat;
@@ -27,6 +30,14 @@ export function ChatRoom({ matchId }: { matchId: string }) {
   const { pose } = usePose();
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const toast = useToast(4200);
+  // A clock for the plan cards, so an invite that has passed stops offering Accept.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(t);
+  }, []);
 
   const photo = match?.other.photos[0];
   const urls = useSignedUrls([photo?.thumb ?? photo?.path]);
@@ -181,6 +192,13 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                 const next = messages[i + 1];
                 const endsGroup =
                   !next || next.sender_id !== m.sender_id || Date.parse(next.created_at) - Date.parse(m.created_at) > GROUP_GAP_MS;
+                if (m.kind === "meetup") {
+                  const plan = chat.plans.find((p) => p.id === m.plan_id);
+                  // The plan loads a moment after the message does: show nothing until we have it.
+                  return plan ? (
+                    <PlanCard key={m.id} plan={plan} name={match.other.first_name} mine={m.sender_id === me} now={now} onChanged={chat.refreshPlans} onNotice={toast.show} />
+                  ) : null;
+                }
                 return (
                   <MessageBubble
                     key={m.id}
@@ -217,6 +235,16 @@ export function ChatRoom({ matchId }: { matchId: string }) {
             )}
           </AnimatePresence>
         </div>
+        <div className="px-4 pb-1">
+          <button
+            type="button"
+            onClick={() => setPlanning(true)}
+            className="flex min-h-11 items-center gap-2 rounded-full bg-card px-4 text-sm font-bold text-indigo shadow-soft dark:text-ink"
+          >
+            <CalendarHeart aria-hidden className="size-4" />
+            {copy.meetup.planButton}
+          </button>
+        </div>
         <Composer
           onTyping={chat.notifyTyping}
           trayOpenByDefault={messages.length === 0}
@@ -243,6 +271,10 @@ export function ChatRoom({ matchId }: { matchId: string }) {
         {header}
         {body}
       </div>
+      {planning && (
+        <PlanSheet matchId={matchId} onClose={() => setPlanning(false)} onSent={chat.refreshPlans} />
+      )}
+      {toast.region}
       {safetyOpen && match && (
         <SafetySheet other={match.other} matchId={matchId} onClose={() => setSafetyOpen(false)} onLeave={leave} />
       )}

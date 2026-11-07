@@ -103,7 +103,7 @@ export function MatchesList() {
                     </span>
                     <span className={cx("truncate text-sm", m.unread ? "font-semibold" : "text-muted")}>
                       {m.last_message?.from_me && "You: "}
-                      {m.last_message?.kind === "sticker" ? "Sent a sticker" : m.last_message?.body}
+                      {m.last_message?.kind === "sticker" ? "Sent a sticker" : m.last_message?.kind === "meetup" ? copy.meetup.lastMessage : m.last_message?.body}
                     </span>
                   </span>
                   <span className="flex flex-col items-end gap-1.5">

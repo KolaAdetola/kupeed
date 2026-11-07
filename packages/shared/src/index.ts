@@ -8,5 +8,6 @@ export * from './legal';
 export * from './drop';
 export * from './year';
 export * from './chat';
+export * from './meetup';
 export * from './push';
 export * from './auth';

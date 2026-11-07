@@ -11,6 +11,7 @@ export function snippetOf(m: ChatMessage): string {
     const s = findSticker(m.sticker);
     return `${s?.glyph ?? ""} ${c.reply.stickerSnippet(s?.label ?? m.sticker ?? "")}`.trim();
   }
+  if (m.kind === "meetup") return copy.meetup.cardTitle;
   return m.body ?? "";
 }
 
