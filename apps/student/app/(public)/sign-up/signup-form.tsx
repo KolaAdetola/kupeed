@@ -4,9 +4,10 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
-import { CODE_LENGTH, MIN_PASSWORD_LENGTH, copy } from "@campus/shared";
+import { CODE_LENGTH, MIN_PASSWORD_LENGTH, copy, recordConsents } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { Button, ErrorNote } from "@/components/ui";
+import { AgreeToLegalLabel, ConsentCheckbox } from "@/components/consent-checkbox";
 import { AuthPage, CodeField, EmailField, Heading, PasswordField, authErrorMessage } from "../auth-ui";
 
 const c = copy.auth;
@@ -22,12 +23,22 @@ export function SignUpForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const cleanEmail = email.trim().toLowerCase();
-  const enter = () => {
+  // Record what they agreed to as soon as they have a session. If this fails, the consent gate asks again
+  // before they can use the app, so nobody gets in without it being on record.
+  const enter = async (userId?: string) => {
+    if (userId) {
+      await recordConsents(getSupabase(), userId, [
+        { document: "terms" },
+        { document: "privacy" },
+        { document: "guidelines" },
+      ]).catch(() => {});
+    }
     router.replace("/today");
     router.refresh();
   };
@@ -40,7 +51,7 @@ export function SignUpForm() {
     setBusy(false);
     if (error) return setError(authErrorMessage(error));
     // If the project doesn't require email confirmation, Supabase signs them straight in.
-    if (data.session) return enter();
+    if (data.session) return enter(data.session.user.id);
     // Otherwise a code was emailed. We say this whether or not the address already had an
     // account, so nobody can use this screen to find out who's on the app.
     setStep("code");
@@ -50,13 +61,13 @@ export function SignUpForm() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await getSupabase().auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: "signup" });
+    const { data, error } = await getSupabase().auth.verifyOtp({ email: cleanEmail, token: code.trim(), type: "signup" });
     if (error) {
       setError(c.errors.badCode);
       setBusy(false);
       return;
     }
-    enter();
+    await enter(data.user?.id);
   }
 
   async function resend() {
@@ -124,12 +135,15 @@ export function SignUpForm() {
         <EmailField value={email} onChange={setEmail} />
         <PasswordField label={c.choosePassword} value={password} onChange={setPassword} mode="new" showHint />
         {error && <ErrorNote>{error}</ErrorNote>}
+        <ConsentCheckbox checked={agreed} onChange={setAgreed}>
+          <AgreeToLegalLabel />
+        </ConsentCheckbox>
         <div className="flex gap-3 rounded-2xl bg-trust p-4 text-cream">
           <Lock aria-hidden className="mt-0.5 size-5 shrink-0" />
           <p className="text-sm leading-relaxed">{c.ageNote}</p>
         </div>
         <div className="mt-auto flex flex-col gap-4">
-          <Button type="submit" disabled={busy || !email || password.length < MIN_PASSWORD_LENGTH}>
+          <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH}>
             {busy ? c.signUp.submitting : c.signUp.submit}
           </Button>
           <p className="text-center text-sm text-muted">

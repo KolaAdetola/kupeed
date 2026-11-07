@@ -321,6 +321,67 @@ export const copy = {
       hidden: 'Hidden',
     },
   },
+  legal: {
+    docs: {
+      terms: { title: 'Terms of Service', short: 'Terms' },
+      privacy: { title: 'Privacy Policy', short: 'Privacy Policy' },
+      guidelines: { title: 'Community Guidelines', short: 'Community Guidelines' },
+    },
+    versionLine: (version: string, date: string) => `Version ${version} · Last updated ${date}`,
+    back: 'Back to Kupeed',
+    otherDocs: 'Also read',
+    // The unticked box on sign-up: the three links sit inside the sentence.
+    consent: {
+      prefix: 'I’m 18 or older, and I agree to the ',
+      comma: ', ',
+      and: ' and ',
+      summary: 'In short: 18+ only, be real and respectful, and your data stays minimal and private.',
+    },
+    idConsent: {
+      label: 'I agree to Kupeed processing my student ID photo to check that I’m a student. It is seen only by the verification team and deleted after review.',
+      more: 'How we use it',
+    },
+    marketing: {
+      title: 'Event & partner news',
+      body: 'Occasional news about campus events and partners. Off unless you turn it on, and you can change it any time.',
+    },
+    gate: {
+      firstTitle: 'Before you continue',
+      firstBody: 'Please read and accept our terms. It takes a minute and keeps everyone safer.',
+      updatedTitle: 'We’ve updated our terms',
+      updatedBody: 'Here is what changed. Please read it and accept to carry on.',
+      accept: 'Accept and continue',
+      accepting: 'Saving…',
+      read: 'Read the full text',
+      retry: 'Try again',
+      loadFailed: 'We couldn’t check your agreements. Check your connection and try again.',
+      saveFailed: 'We couldn’t save that. Please try again.',
+    },
+    // What changed in each version, shown on the "We've updated our terms" screen.
+    // When you bump a version in legal.ts, add a line for it here.
+    changes: {
+      terms: { '1.0': 'First version.' },
+      privacy: { '1.0': 'First version.' },
+      guidelines: { '1.0': 'First version.' },
+    } as Record<string, Record<string, string>>,
+    changesFallback: 'Updated. Read the full text for details.',
+  },
+  strength: {
+    title: 'Profile strength',
+    outOf: (score: number) => `${score} out of 100`,
+    private: 'Only you see this. It doesn’t change how often you’re shown.',
+    full: 'Your profile is complete. Nice work.',
+    cta: 'Edit profile',
+    tips: {
+      photos: (have: number, want: number) =>
+        have === 0 ? 'Add your first photo. It’s the first thing people see.' : `Add a photo. ${have} of ${want} so far, and a clear face shot works best.`,
+      prompts: (have: number, want: number) =>
+        have === 0 ? 'Answer a prompt. It gives people something to start a chat with.' : `Answer another prompt. ${have} of ${want} so far.`,
+      stickers: (have: number, want: number) =>
+        have === 0 ? 'Pick a few stickers so people can see what you’re into.' : `Add a sticker or two. ${have} of ${want} so far.`,
+      intent: () => 'Say what you’re looking for, so people know what to expect.',
+    },
+  },
   notifications: {
     title: 'Notifications',
     intro: 'A nudge when something happens. We keep them few, and we never put what someone wrote on your lock screen.',
@@ -427,6 +488,23 @@ export const adminCopy = {
       outcomes: { dismiss: 'dismissed', warn: 'resolved with a warning', suspend: 'resolved with a suspension', ban: 'resolved with a ban' },
       needNote: 'Add a note of at least 3 characters before you decide.',
       needDays: 'Choose a suspension length between 1 and 365 days.',
+    },
+  },
+  reach: {
+    noMatch: { label: 'No match after 14 days', note: (n: number) => `of ${n} students eligible 14+ days` },
+    median: { label: 'Median impressions · 7d', note: (n: number) => (n === 0 ? 'Everyone was shown this week' : `${n} not shown at all this week`) },
+    stuck: {
+      title: 'Stuck users',
+      subtitle: 'Eligible for 14+ days and still no match. Longest waiting first.',
+      empty: 'Nobody is stuck right now.',
+      unavailable: 'Reach numbers aren’t available yet. Apply the latest database migration to see them.',
+      days: (d: number) => `${d}d waiting`,
+      shown: (n: number) => `Shown ${n}× this week`,
+      photos: (n: number) => `${n} photo${n === 1 ? '' : 's'}`,
+      prompts: (n: number) => `${n} prompt${n === 1 ? '' : 's'}`,
+      stickers: (n: number) => `${n} sticker${n === 1 ? '' : 's'}`,
+      open: 'Open',
+      note: 'Based on how often someone was shown and what their profile has. Never on who liked or passed them.',
     },
   },
   users: {

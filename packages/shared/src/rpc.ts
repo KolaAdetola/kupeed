@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type {
   AdminOverview,
+  AdminReach,
   AdminSafetyInsights,
   AdminUserDetail,
   AdminUserRow,
@@ -86,6 +87,9 @@ export const submitReport = (
 export const isStaff = (sb: Client) => call<boolean>(sb, 'is_staff');
 
 export const adminOverview = (sb: Client, days = 30) => call<AdminOverview>(sb, 'admin_overview', { p_days: days });
+
+/** Needs migration 20261109000000_fair_suggestions.sql; callers should tolerate it failing until then. */
+export const adminReach = (sb: Client) => call<AdminReach>(sb, 'admin_reach');
 
 export const reviewVerification = (
   sb: Client,

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Clock, Repeat } from "lucide-react";
-import { adminOverview, type AdminOverview } from "@campus/shared";
+import { adminCopy, adminOverview, adminReach, type AdminOverview, type AdminReach } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,20 +14,41 @@ export function Overview() {
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // null = not loaded yet, "unavailable" = the migration isn't applied (or the call failed): the rest still works.
+  const [reach, setReach] = useState<AdminReach | null | "unavailable">(null);
+
   useEffect(() => {
     adminOverview(getSupabase(), 30).then(setData, (e: Error) => setError(e.message));
+    adminReach(getSupabase()).then(setReach, () => setReach("unavailable"));
   }, []);
 
   if (error) return <p role="alert" className="rounded-md bg-coral-tint p-4 font-semibold text-ink-fixed">{error}</p>;
   if (!data) return <p className="text-muted">Loading overview…</p>;
 
-  const kpis = [
+  const kpis: { label: string; value: number | string; note: string; tone: string }[] = [
     { label: "Verified users", value: data.verified_users, note: `+${data.verified_last_7d} this week`, tone: "" },
     { label: "Pending verifications", value: data.pending_verifications, note: `${data.pending_over_sla} over 24h`, tone: "bg-sunny-tint text-ink-fixed" },
     { label: "New reports · 24h", value: data.reports_24h, note: `${data.high_open} high severity open`, tone: "bg-coral-tint text-ink-fixed" },
     { label: "Active chats · 7d", value: data.active_chats_7d, note: "matches with messages", tone: "" },
     { label: "Matches per day", value: data.matches_per_day, note: "30-day average", tone: "" },
   ];
+  const rc = adminCopy.reach;
+  if (reach && reach !== "unavailable") {
+    kpis.push(
+      {
+        label: rc.noMatch.label,
+        value: reach.no_match_14d_pct === null ? "–" : `${reach.no_match_14d_pct}%`,
+        note: rc.noMatch.note(reach.cohort_size),
+        tone: "",
+      },
+      {
+        label: rc.median.label,
+        value: reach.median_impressions_7d === null ? "–" : reach.median_impressions_7d,
+        note: rc.median.note(reach.unseen_7d),
+        tone: "",
+      },
+    );
+  }
 
   const attention = [
     data.high_unassigned > 0 && {
@@ -79,6 +100,44 @@ export function Overview() {
           </CardContent>
         </Card>
       </div>
+
+      <Card className="mt-4">
+        <CardHeader>
+          <CardTitle>{rc.stuck.title}</CardTitle>
+          <p className="text-sm text-muted">{rc.stuck.subtitle}</p>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2">
+          {reach === "unavailable" ? (
+            <p className="text-sm text-muted">{rc.stuck.unavailable}</p>
+          ) : !reach ? (
+            <p className="text-sm text-muted">Loading…</p>
+          ) : reach.stuck_users.length === 0 ? (
+            <p className="text-sm font-semibold text-mint-deep">{rc.stuck.empty}</p>
+          ) : (
+            <>
+              <ul className="flex flex-col gap-2">
+                {reach.stuck_users.map((u) => (
+                  <li key={u.user_id}>
+                    <Link href={`/users?q=${u.user_id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl bg-surface p-3 hover:bg-sunk">
+                      <span className="flex min-w-40 flex-col">
+                        <span className="text-sm font-bold">{u.first_name ?? "No name"}</span>
+                        <span className="text-xs text-muted">{[u.course, u.year_level].filter(Boolean).join(" · ")}</span>
+                      </span>
+                      <span className="text-sm font-semibold">{rc.stuck.days(u.days_waiting)}</span>
+                      <span className="text-sm text-muted">{rc.stuck.shown(u.impressions_7d)}</span>
+                      <span className="text-sm text-muted">
+                        {rc.stuck.photos(u.photos)} · {rc.stuck.prompts(u.prompts)} · {rc.stuck.stickers(u.stickers)}
+                      </span>
+                      <span className="ml-auto text-sm font-bold">{rc.stuck.open}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-muted">{rc.stuck.note}</p>
+            </>
+          )}
+        </CardContent>
+      </Card>
 
       <Card className="mt-4">
         <CardHeader className="flex-row items-center justify-between">

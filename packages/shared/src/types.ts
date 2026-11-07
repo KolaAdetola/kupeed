@@ -123,6 +123,27 @@ export interface AdminOverview {
   reports_weekly: { week: string; high: number; medium: number; low: number }[];
 }
 
+/** admin_reach(): how widely students are being shown. Never contains likes or passes. */
+export interface StuckUser {
+  user_id: string;
+  first_name: string | null;
+  course: string | null;
+  year_level: YearLevel | null;
+  days_waiting: number;
+  impressions_7d: number;
+  photos: number;
+  prompts: number;
+  stickers: number;
+}
+
+export interface AdminReach {
+  cohort_size: number;
+  no_match_14d_pct: number | null;
+  median_impressions_7d: number | null;
+  unseen_7d: number;
+  stuck_users: StuckUser[];
+}
+
 export interface VerificationQueueItem {
   id: string;
   user_id: string;

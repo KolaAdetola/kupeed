@@ -8,6 +8,8 @@ import { disablePush, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ErrorNote, Spinner, VerificationPill, cx } from "@/components/ui";
 import { NotificationsCard } from "./notifications-card";
+import { MarketingCard } from "./marketing-card";
+import { StrengthCard } from "./strength-card";
 
 type Me = {
   first_name: string | null;
@@ -102,7 +104,10 @@ export function MePanel() {
         </div>
       </div>
 
+      {me.onboarding_completed_at && <StrengthCard />}
+
       {userId && <NotificationsCard userId={userId} />}
+      {userId && <MarketingCard userId={userId} />}
 
       <button type="button" onClick={signOut} className="flex min-h-12 items-center justify-center gap-2 font-bold text-coral-text">
         <LogOut aria-hidden className="size-5" /> Log out

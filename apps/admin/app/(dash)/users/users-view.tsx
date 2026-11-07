@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
 import { adminCopy, adminSearchUsers, type AdminUserRow, type UserFilter } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
@@ -18,12 +19,14 @@ const PAGE = 50;
 const FILTERS = Object.keys(c.filters) as UserFilter[];
 
 export function UsersView() {
-  const [query, setQuery] = useState("");
-  const [search, setSearch] = useState(""); // the query we actually run, after a short pause in typing
+  const fromUrl = useSearchParams().get("q") ?? ""; // e.g. a link from the Overview's stuck-users list
+  const [query, setQuery] = useState(fromUrl);
+  const [search, setSearch] = useState(fromUrl); // the query we actually run, after a short pause in typing
   const [filter, setFilter] = useState<UserFilter>("all");
   const [rows, setRows] = useState<AdminUserRow[] | null>(null);
   const [more, setMore] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // An exact user ID in the link opens that person straight away.
+  const [selectedId, setSelectedId] = useState<string | null>(/^[0-9a-f-]{36}$/i.test(fromUrl) ? fromUrl : null);
   const [error, setError] = useState<string | null>(null);
   const latest = useRef(0); // ignore answers to searches we've already moved past
 

@@ -9,11 +9,14 @@ import {
   compressImage,
   copy,
   getMyVerification,
+  LEGAL_PATHS,
+  recordConsents,
   ownedPath,
   submitIdVerification,
   type MyVerification,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { ConsentCheckbox } from "@/components/consent-checkbox";
 import { ErrorNote, Spinner, VerificationPill, VerifiedBadge, buttonClass } from "@/components/ui";
 
 export function VerifyFlow() {
@@ -21,6 +24,7 @@ export function VerifyFlow() {
   const [state, setState] = useState<MyVerification | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [idConsent, setIdConsent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -43,6 +47,8 @@ export function VerifyFlow() {
       const sb = getSupabase();
       const { data } = await sb.auth.getUser();
       if (!data.user) throw new Error("Please sign in again");
+      // Their agreement goes on record before the photo is uploaded or looked at.
+      await recordConsents(sb, data.user.id, [{ document: "id_processing" }]);
       // Larger and sharper than profile photos so reviewers can read the card.
       const img = await compressImage(file, { maxEdge: 1600, quality: 0.85 });
       const path = ownedPath(data.user.id, img.ext);
@@ -120,6 +126,13 @@ export function VerifyFlow() {
           : "No school email? No problem. Upload the front of your student ID card and a real person will check it."}
       </p>
 
+      <ConsentCheckbox checked={idConsent} onChange={setIdConsent}>
+        {copy.legal.idConsent.label}{" "}
+        <a href={LEGAL_PATHS.privacy} target="_blank" rel="noopener" className="font-bold text-coral-text underline underline-offset-4">
+          {copy.legal.idConsent.more}
+        </a>
+      </ConsentCheckbox>
+
       <input
         ref={fileRef}
         type="file"
@@ -131,7 +144,7 @@ export function VerifyFlow() {
       />
       <button
         type="button"
-        disabled={busy}
+        disabled={busy || !idConsent}
         onClick={() => fileRef.current?.click()}
         className="flex items-center gap-4 rounded-3xl border-[2.5px] border-dashed border-[#c3bfe5] bg-card p-5 text-left"
       >
