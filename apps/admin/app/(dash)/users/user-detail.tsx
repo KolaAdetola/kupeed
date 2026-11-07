@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { BUCKETS, adminCopy, adminRemovePhoto, adminUserDetail, intentLabels, type AdminUserDetail, type AdminUserRow, type VerificationStatus } from "@campus/shared";
+import { BUCKETS, adminCopy, adminRemovePhoto, adminUserDetail, removeBanner, intentLabels, type AdminUserDetail, type AdminUserRow, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { Badge } from "@/components/ui/badge";
@@ -149,6 +149,15 @@ export function UserDetailPanel({ row, onChanged }: { row: AdminUserRow; onChang
 
         <Section title={c.photos.title}>
           <PhotoGrid photos={photos} urls={urls} canRemove={staff.role !== "verifier"} onRemoved={() => done(c.photos.done)} />
+        </Section>
+
+        <Section title={c.banner.title}>
+          <BannerRow
+            userId={row.user_id}
+            banner={detail.profile.banner}
+            canRemove={staff.role !== "verifier"}
+            onRemoved={() => done(c.banner.done)}
+          />
         </Section>
 
         <Section title={c.activity.title}>
@@ -300,6 +309,88 @@ function PhotoGrid({
             </Button>
             <Button variant="ghost" onClick={() => { setRemoving(null); setNote(""); setError(null); }}>
               {p.cancel}
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A student's banner. A built-in theme needs nothing; a photo can be taken down like any other photo. */
+function BannerRow({
+  userId,
+  banner,
+  canRemove,
+  onRemoved,
+}: {
+  userId: string;
+  banner: { kind: string; value: string } | null | undefined;
+  canRemove: boolean;
+  onRemoved: () => void;
+}) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const b = c.banner;
+  const path = banner?.kind === "photo" ? banner.value : null;
+
+  useEffect(() => {
+    if (!path) return;
+    let cancelled = false;
+    getSupabase()
+      .storage.from(BUCKETS.photos)
+      .createSignedUrl(path, 300)
+      .then(({ data }) => !cancelled && setUrl(data?.signedUrl ?? null));
+    return () => {
+      cancelled = true;
+    };
+  }, [path]);
+
+  if (!path) return <p className="text-sm text-muted">{b.theme}</p>;
+
+  async function remove() {
+    if (note.trim().length < 3) return setError(b.needNote);
+    setBusy(true);
+    setError(null);
+    try {
+      await removeBanner(getSupabase(), userId, note.trim());
+      setOpen(false);
+      setNote("");
+      onRemoved();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="h-28 overflow-hidden rounded-xl bg-sunk">
+        {url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={url} alt={b.title} className="size-full object-cover" />
+        )}
+      </div>
+      {canRemove && !open && (
+        <Button size="sm" variant="destructive" className="self-start" onClick={() => setOpen(true)}>
+          {b.remove}
+        </Button>
+      )}
+      {open && (
+        <div className="flex flex-col gap-2 rounded-2xl bg-sunk p-3">
+          <Label htmlFor="banner-note">{b.remove}</Label>
+          <Textarea id="banner-note" rows={2} placeholder={b.notePlaceholder} value={note} onChange={(e) => setNote(e.target.value)} />
+          {error && <p role="alert" className="text-sm font-semibold text-coral-deep">{error}</p>}
+          <div className="flex gap-2">
+            <Button variant="destructive" disabled={busy} onClick={remove}>
+              {busy ? adminCopy.users.actions.saving : b.confirm}
+            </Button>
+            <Button variant="ghost" onClick={() => { setOpen(false); setNote(""); setError(null); }}>
+              {c.photos.cancel}
             </Button>
           </div>
         </div>

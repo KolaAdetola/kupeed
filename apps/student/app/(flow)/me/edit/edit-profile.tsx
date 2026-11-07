@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Eye } from "lucide-react";
 import {
   copy,
@@ -21,6 +21,8 @@ import { EditSheets } from "./section-sheets";
 
 const c = copy.editProfile;
 
+const SECTIONS: SectionKey[] = ["photos", "basics", "intent", "stickers", "prompts", "privacy"];
+
 type Loaded = { profile: MyProfile; catalog: OnboardingCatalog };
 
 /**
@@ -32,7 +34,11 @@ export function EditProfile() {
   const router = useRouter();
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
-  const [open, setOpen] = useState<SectionKey | "preview" | null>(null);
+  // ?section=privacy (from the Me tab) opens that section's sheet as soon as the profile has loaded.
+  const wanted = useSearchParams().get("section");
+  const [open, setOpen] = useState<SectionKey | "preview" | null>(
+    SECTIONS.includes(wanted as SectionKey) ? (wanted as SectionKey) : null,
+  );
   const { show, region } = useToast();
 
   const load = useCallback(async () => {

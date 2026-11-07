@@ -28,6 +28,14 @@ export interface Photo {
   h: number | null;
 }
 
+export type BannerTheme = 'campus' | 'night' | 'sunset' | 'stickers';
+export const BANNER_THEMES: BannerTheme[] = ['campus', 'night', 'sunset', 'stickers'];
+/** A theme name, or for kind 'photo' the storage path of the student's own banner photo. */
+export interface Banner {
+  kind: 'theme' | 'photo';
+  value: string;
+}
+
 export interface ProfileCard {
   user_id: string;
   first_name: string;
@@ -37,6 +45,8 @@ export interface ProfileCard {
   hall: string | null; // null unless the owner shows it
   intent: Intent;
   verified: boolean;
+  /** Full profiles only; absent on the slim cards used in lists. */
+  banner?: Banner | null;
   photos: Photo[];
   interests: { slug: string; label: string; shared: boolean }[] | null;
   prompts: { question: string; answer: string }[] | null;
@@ -205,6 +215,7 @@ export interface AdminUserDetail {
     last_active_at: string | null;
     school_email: string | null;
     hall: string | null;
+    banner?: Banner | null;
   };
   activity_30d: {
     matches: number;

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
 import { BUCKETS, compressImage, ownedPath } from './storage';
-import type { Gender, Intent, YearLevel } from './types';
+import type { Banner, Gender, Intent, YearLevel } from './types';
 
 /**
  * A student's OWN profile data, used by the onboarding screens.
@@ -295,4 +295,34 @@ export async function removePhoto(sb: Client, photo: MyPhoto, all: MyPhoto[]): P
     packed.push({ ...p, position: i });
   }
   return packed;
+}
+
+// ---- Banner -------------------------------------------------------------
+
+/** Saves a theme, or a photo that was already uploaded with uploadBannerPhoto(). */
+export async function saveBanner(sb: Client, userId: string, banner: Banner) {
+  const { error } = await sb
+    .from('profiles')
+    .update({ banner_kind: banner.kind, banner_value: banner.value })
+    .eq('id', userId);
+  fail(error);
+}
+
+/**
+ * Compresses a photo on the phone (about 1080px, like profile photos) and uploads it to
+ * profile-photos/{uid}/banner-{id}.webp. The database only accepts that exact shape for a banner.
+ */
+export async function uploadBannerPhoto(sb: Client, userId: string, file: File): Promise<string> {
+  const img = await compressImage(file, { maxEdge: 1080, quality: 0.72 });
+  const path = `${userId}/banner-${crypto.randomUUID()}.${img.ext}`;
+  const { error } = await sb.storage
+    .from(BUCKETS.photos)
+    .upload(path, img.blob, { contentType: img.blob.type, upsert: false });
+  fail(error as { message: string } | null);
+  return path;
+}
+
+/** Best effort: tidy up a banner photo that's no longer used. */
+export async function deleteBannerPhoto(sb: Client, path: string) {
+  await sb.storage.from(BUCKETS.photos).remove([path]);
 }

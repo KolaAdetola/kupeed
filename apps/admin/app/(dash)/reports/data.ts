@@ -44,6 +44,7 @@ export type EvidenceProfile = {
   course?: string | null;
   year_level?: string | null;
   hall?: string | null;
+  banner?: { kind: string; value: string } | null;
   photos?: { path: string; thumb: string | null }[];
   prompts?: { question: string; answer: string }[] | null;
 };

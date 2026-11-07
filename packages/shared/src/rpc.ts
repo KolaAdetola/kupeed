@@ -98,6 +98,10 @@ export const adminOverview = (sb: Client, days = 30) => call<AdminOverview>(sb, 
 /** Needs migration 20261109000000_fair_suggestions.sql; callers should tolerate it failing until then. */
 export const adminReach = (sb: Client) => call<AdminReach>(sb, 'admin_reach');
 
+/** Staff: take down a banner photo (needs migration 20261112000000_profile_banner.sql). */
+export const removeBanner = (sb: Client, userId: string, note: string) =>
+  call<void>(sb, 'remove_banner', { p_user: userId, p_note: note });
+
 export const reviewVerification = (
   sb: Client,
   requestId: string,

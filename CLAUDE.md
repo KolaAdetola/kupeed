@@ -44,6 +44,8 @@ Commands: `pnpm dev`, `pnpm dev:student`, `pnpm dev:admin`, `pnpm build`, `pnpm 
 
 14. **Today "all caught up" screen** (`apps/student/components/caught-up/`): time-of-day scene (`partOfDay` in `packages/shared/src/drop.ts`, Lagos time), countdown to the 6am drop (matches the 05:00 UTC cron), campus question of the day (`daily_questions` / `question_answers`, RPC only: `get_daily_question`, `answer_daily_question`; percentages only, hidden until you've answered and 20+ students have, answers are final, no client access to either table), and ONE contextual card (unread chats, then a profile tip; events don't exist yet). No extra profiles, no "someone likes you", no streaks.
 
+15. **Profile banner and the profile view** (`apps/student/components/profile-view/`): the Me tab and a match's profile (`/matches/[id]/profile`, opened from the chat header) are one `ProfileView` that draws a `ProfileCard`, so it can only show what the card carries. `profiles.banner_kind/banner_value` is a built-in theme (campus, night, sunset, stickers) or the student's own photo at `profile-photos/{uid}/banner-*.webp`; `profile_card()` returns it for full profiles, which also puts it in a report's saved evidence, and staff take a photo down with `remove_banner()`. "Share" makes an image with the logo and first name only, never a profile link. There is no online or last-seen indicator anywhere. Pause, notifications, verification and log out moved to `/me/settings`.
+
 ## Voice
 
 - **Playful and warm** in everyday screens: friendly, a little cheeky, with campus-aware humour ("You're all caught up, go touch grass."), chunky coral and sunny visuals, confetti on a match.

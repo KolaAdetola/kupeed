@@ -1,0 +1,72 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { copy, getMyMatches, getProfileCard, type ProfileCard } from "@campus/shared";
+import { getSupabase } from "@/lib/supabase/client";
+import { ProfileView } from "@/components/profile-view/profile-view";
+import { Button, ErrorNote, Spinner, buttonClass } from "@/components/ui";
+import { SafetySheet } from "../safety-sheet";
+
+const c = copy.profileView;
+
+/** A match's full profile, with their banner. Opened from the chat header. */
+export function MatchProfile({ matchId }: { matchId: string }) {
+  const router = useRouter();
+  const [card, setCard] = useState<ProfileCard | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [safetyOpen, setSafetyOpen] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const sb = getSupabase();
+        // Only people you're matched with: find this match, then ask for that person's card.
+        const match = (await getMyMatches(sb)).find((m) => m.match_id === matchId);
+        if (!match) throw new Error("not a match");
+        const full = await getProfileCard(sb, match.other.user_id);
+        if (alive) setCard(full);
+      } catch {
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [matchId, attempt]);
+
+  if (failed) {
+    return (
+      <div className="flex flex-col gap-4 pt-6">
+        <ErrorNote>{c.loadFailed}</ErrorNote>
+        <Button
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          {c.retry}
+        </Button>
+        <Link href="/matches" className={buttonClass("secondary")}>
+          {c.back}
+        </Link>
+      </div>
+    );
+  }
+  if (!card) return <Spinner label="Loading profile" />;
+
+  return (
+    <>
+      <ProfileView
+        card={card}
+        mode={{ kind: "match", backHref: `/matches/${matchId}`, chatHref: `/matches/${matchId}`, onSafety: () => setSafetyOpen(true) }}
+      />
+      {safetyOpen && (
+        <SafetySheet other={card} matchId={matchId} onClose={() => setSafetyOpen(false)} onLeave={() => router.replace("/matches")} />
+      )}
+    </>
+  );
+}

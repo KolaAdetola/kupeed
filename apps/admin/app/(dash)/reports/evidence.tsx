@@ -71,6 +71,8 @@ export function ProfileSnapshot({ profile }: { profile: EvidenceProfile }) {
     BUCKETS.photos,
     (profile.photos ?? []).map((p) => p.path),
   );
+  const bannerPath = profile.banner?.kind === "photo" ? profile.banner.value : null;
+  const bannerUrl = useSignedUrls(BUCKETS.photos, bannerPath ? [bannerPath] : [])[0];
   const facts = [profile.age ? `${profile.age}` : null, profile.course, profile.year_level, profile.hall].filter(Boolean);
 
   return (
@@ -80,6 +82,13 @@ export function ProfileSnapshot({ profile }: { profile: EvidenceProfile }) {
         {profile.first_name ?? "—"}
         {facts.length > 0 && <span className="font-normal text-muted"> · {facts.join(" · ")}</span>}
       </p>
+      {bannerUrl && (
+        <figure className="flex flex-col gap-1">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={bannerUrl} alt={c.bannerPhoto} className="h-28 w-full rounded-xl object-cover" />
+          <figcaption className="text-xs text-muted">{c.bannerPhoto}</figcaption>
+        </figure>
+      )}
       {urls.length > 0 ? (
         <ul className="grid grid-cols-3 gap-2">
           {urls.map((u, i) => (

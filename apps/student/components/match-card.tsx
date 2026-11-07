@@ -8,6 +8,7 @@ import { useSignedUrls } from "@/lib/use-signed-urls";
 import { haptic } from "@/lib/motion";
 import { Character } from "@/components/illustrations";
 import { Sticker, VerifiedBadge, cx } from "@/components/ui";
+import { Banner } from "@/components/profile-view/banner";
 
 /**
  * One person's card: photo, basics, shared stickers, intent and prompts. `expanded` is the
@@ -99,6 +100,8 @@ export function ProfileArticle({
 
         {expanded && (
           <div className="flex flex-col gap-3 border-t border-line pt-3">
+            {/* Their banner is part of the full profile (a theme, or a photo they chose). */}
+            {profile.banner && <Banner banner={profile.banner} className="relative h-24 w-full rounded-2xl" />}
             <div className="flex flex-wrap gap-2 text-sm font-semibold">
               {profile.course && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sunk px-3 py-1.5">
