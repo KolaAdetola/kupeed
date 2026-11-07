@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Image as ImageIcon, LogOut, Lock, Settings, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, Image as ImageIcon, LogOut, Lock, Settings, ShieldCheck } from "lucide-react";
 import { copy, disablePush, getProfileCard, type Banner, type ProfileCard, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { shareInvite } from "@/lib/share-invite";
@@ -124,6 +124,14 @@ export function MePanel() {
                 <span className="flex flex-1 flex-col">
                   <span className="font-bold">{c.privacy.title}</span>
                   <span className="text-xs text-muted">{c.privacy.hint}</span>
+                </span>
+                <ChevronRight aria-hidden className="size-5 text-muted" />
+              </Link>
+              <Link href="/me/notices" className={row}>
+                <Bell aria-hidden className="size-5 text-indigo dark:text-ink" />
+                <span className="flex flex-1 flex-col">
+                  <span className="font-bold">{copy.notices.row}</span>
+                  <span className="text-xs text-muted">{copy.notices.rowHint}</span>
                 </span>
                 <ChevronRight aria-hidden className="size-5 text-muted" />
               </Link>
