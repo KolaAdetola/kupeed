@@ -66,7 +66,9 @@ export function MePanel() {
   async function share() {
     if (!card) return;
     try {
-      const result = await shareInvite(card.first_name);
+      // The banner currently on screen (null when it's a photo, which is never shared).
+      const art = document.querySelector<SVGSVGElement>("[data-banner-art] > svg");
+      const result = await shareInvite(card.first_name, art);
       if (result === "saved") show(c.invite.saved);
     } catch {
       show(c.invite.failed);

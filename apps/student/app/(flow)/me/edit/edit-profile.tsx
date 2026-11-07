@@ -15,6 +15,8 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { useToast } from "@/components/toast";
 import { Button, ErrorNote, Spinner } from "@/components/ui";
+import { ThemeBanner, isTheme } from "@/components/profile-view/banner";
+import { BannerPicker } from "@/components/profile-view/banner-picker";
 import { PreviewSheet } from "./preview-sheet";
 import { ProfileSections, type SectionKey } from "./profile-sections";
 import { EditSheets } from "./section-sheets";
@@ -36,7 +38,7 @@ export function EditProfile() {
   const [failed, setFailed] = useState(false);
   // ?section=privacy (from the Me tab) opens that section's sheet as soon as the profile has loaded.
   const wanted = useSearchParams().get("section");
-  const [open, setOpen] = useState<SectionKey | "preview" | null>(
+  const [open, setOpen] = useState<SectionKey | "preview" | "banner" | null>(
     SECTIONS.includes(wanted as SectionKey) ? (wanted as SectionKey) : null,
   );
   const { show, region } = useToast();
@@ -108,8 +110,36 @@ export function EditProfile() {
 
       <ProfileSections profile={data.profile} catalog={data.catalog} onEdit={setOpen} />
 
+      <button
+        type="button"
+        onClick={() => setOpen("banner")}
+        className="flex min-h-16 items-center gap-3 rounded-3xl bg-card p-3 text-left shadow-soft"
+      >
+        <span className="relative h-12 w-16 shrink-0 overflow-hidden rounded-xl bg-coral">
+          {data.profile.banner.kind === "theme" && isTheme(data.profile.banner.value) && (
+            <ThemeBanner theme={data.profile.banner.value} className="absolute inset-0" />
+          )}
+        </span>
+        <span className="flex flex-col">
+          <span className="font-bold">{copy.profileView.banner.row}</span>
+          <span className="text-sm text-muted">{copy.profileView.banner.rowHint}</span>
+        </span>
+      </button>
+
       {open === "preview" && <PreviewSheet userId={data.profile.userId} onClose={() => setOpen(null)} />}
-      {open && open !== "preview" && (
+      {open === "banner" && (
+        <BannerPicker
+          userId={data.profile.userId}
+          current={data.profile.banner}
+          onClose={() => setOpen(null)}
+          onSaved={(banner) => {
+            update({ banner });
+            setOpen(null);
+            show(copy.profileView.banner.saved);
+          }}
+        />
+      )}
+      {open && open !== "preview" && open !== "banner" && (
         <EditSheets
           section={open}
           profile={data.profile}

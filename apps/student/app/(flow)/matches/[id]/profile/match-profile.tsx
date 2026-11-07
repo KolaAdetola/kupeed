@@ -15,6 +15,7 @@ const c = copy.profileView;
 export function MatchProfile({ matchId }: { matchId: string }) {
   const router = useRouter();
   const [card, setCard] = useState<ProfileCard | null>(null);
+  const [matchedDays, setMatchedDays] = useState<number | undefined>();
   const [failed, setFailed] = useState(false);
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -28,7 +29,10 @@ export function MatchProfile({ matchId }: { matchId: string }) {
         const match = (await getMyMatches(sb)).find((m) => m.match_id === matchId);
         if (!match) throw new Error("not a match");
         const full = await getProfileCard(sb, match.other.user_id);
-        if (alive) setCard(full);
+        if (alive) {
+          setCard(full);
+          setMatchedDays(Math.floor((Date.now() - new Date(match.created_at).getTime()) / 86_400_000));
+        }
       } catch {
         if (alive) setFailed(true);
       }
@@ -62,6 +66,7 @@ export function MatchProfile({ matchId }: { matchId: string }) {
     <>
       <ProfileView
         card={card}
+        matchedDays={matchedDays}
         mode={{ kind: "match", backHref: `/matches/${matchId}`, chatHref: `/matches/${matchId}`, onSafety: () => setSafetyOpen(true) }}
       />
       {safetyOpen && (

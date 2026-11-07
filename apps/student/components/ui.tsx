@@ -21,9 +21,11 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 /** Class string for anything that should look like a button (e.g. a Link). */
-export function buttonClass(variant: Variant = "primary", extra?: string) {
+export function buttonClass(variant: Variant = "primary", extra?: string, compact = false) {
   return cx(
-    "font-display inline-flex h-14 w-full items-center justify-center gap-2.5 rounded-button px-6 text-lg font-semibold transition-transform",
+    "font-display inline-flex w-full items-center justify-center gap-2.5 px-6 font-semibold transition-transform",
+    // compact: the 52px, 20px-radius buttons on the profile view
+    compact ? "h-[52px] rounded-[20px] text-base" : "h-14 rounded-button text-lg",
     "disabled:cursor-not-allowed disabled:opacity-60 disabled:shadow-none disabled:active:translate-y-0",
     VARIANTS[variant],
     extra,

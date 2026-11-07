@@ -28,8 +28,9 @@ export interface Photo {
   h: number | null;
 }
 
-export type BannerTheme = 'campus' | 'night' | 'sunset' | 'stickers';
-export const BANNER_THEMES: BannerTheme[] = ['campus', 'night', 'sunset', 'stickers'];
+export type BannerTheme = 'campus_doodles' | 'night_sky' | 'sunset_grass' | 'sticker_wall';
+export const BANNER_THEMES: BannerTheme[] = ['campus_doodles', 'night_sky', 'sunset_grass', 'sticker_wall'];
+export const DEFAULT_BANNER: Banner = { kind: 'theme', value: 'campus_doodles' };
 /** A theme name, or for kind 'photo' the storage path of the student's own banner photo. */
 export interface Banner {
   kind: 'theme' | 'photo';

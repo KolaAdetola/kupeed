@@ -1,18 +1,53 @@
-import { APP_NAME, copy } from "@campus/shared";
+import { copy } from "@campus/shared";
+
+const W = 1080;
+const H = 1350;
+
+/** The properties the banner art needs, copied from the live page so they survive being turned into an image. */
+const STYLE_PROPS = ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-dasharray", "opacity", "font-size", "font-weight", "text-anchor"];
 
 /**
- * Makes the "I'm on Kupeed" picture to share: the logo, those words and the student's FIRST NAME.
- * That's all. No photo, no course, no link to their profile, so there's nothing in it that could
- * lead a stranger to them. Colours and the display font come from the app's own theme variables.
+ * Turns the banner theme that's on screen into an image, so the invite is drawn on the SAME banner. The
+ * art is plain SVG that takes its colours from the page's CSS, and an SVG used as a picture can't see that
+ * CSS, so each colour is copied in first. A photo banner is never used (it's a photo of someone), so
+ * the caller passes null for those and gets plain coral.
  */
-async function drawInvite(firstName: string): Promise<Blob> {
+async function bannerAsImage(svg: SVGSVGElement): Promise<HTMLImageElement> {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  const from = [svg, ...Array.from(svg.querySelectorAll("*"))];
+  const to = [clone, ...Array.from(clone.querySelectorAll("*"))];
+  from.forEach((el, i) => {
+    const cs = getComputedStyle(el);
+    for (const p of STYLE_PROPS) {
+      const v = cs.getPropertyValue(p);
+      if (v) (to[i] as SVGElement).style.setProperty(p, v);
+    }
+  });
+  // Fill the card the way the screen does (viewBox 400x600, "slice"): scale to cover, centred.
+  const scale = Math.max(W / 400, H / 600);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", String(400 * scale));
+  clone.setAttribute("height", String(600 * scale));
+  const markup = new XMLSerializer().serializeToString(clone);
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error("Banner failed to draw"));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`;
+  });
+}
+
+/**
+ * Makes the "I'm on Kupeed" picture to share: the logo, those words and the student's FIRST NAME, on their
+ * current banner theme. That's all. No photo, no course, no link to their profile, so there's nothing in it
+ * that could lead a stranger to them. Colours and the display font come from the app's own theme.
+ */
+async function drawInvite(firstName: string, banner: SVGSVGElement | null): Promise<Blob> {
   const css = getComputedStyle(document.documentElement);
   const color = (name: string) => css.getPropertyValue(name).trim();
   const display = getComputedStyle(document.body).getPropertyValue("--font-fredoka").trim() || "system-ui";
   await document.fonts.ready;
 
-  const W = 1080;
-  const H = 1350;
   const canvas = document.createElement("canvas");
   canvas.width = W;
   canvas.height = H;
@@ -21,13 +56,22 @@ async function drawInvite(firstName: string): Promise<Blob> {
 
   ctx.fillStyle = color("--color-coral");
   ctx.fillRect(0, 0, W, H);
+  if (banner) {
+    try {
+      const img = await bannerAsImage(banner);
+      const scale = Math.max(W / 400, H / 600);
+      ctx.drawImage(img, (W - 400 * scale) / 2, (H - 600 * scale) / 2, 400 * scale, 600 * scale);
+    } catch {
+      /* plain coral is fine */
+    }
+  }
 
-  // A few soft circles for a bit of life.
-  ctx.fillStyle = color("--color-sunny");
-  ctx.globalAlpha = 0.9;
-  ctx.beginPath(); ctx.arc(W - 120, 160, 150, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = color("--color-mint");
-  ctx.beginPath(); ctx.arc(120, H - 150, 190, 0, Math.PI * 2); ctx.fill();
+  // A cream card keeps the words readable on any banner.
+  ctx.fillStyle = color("--color-cream");
+  ctx.globalAlpha = 0.94;
+  ctx.beginPath();
+  ctx.roundRect(100, 230, W - 200, 880, 90);
+  ctx.fill();
   ctx.globalAlpha = 1;
 
   // The logo: the app icon, in a rounded square.
@@ -39,7 +83,7 @@ async function drawInvite(firstName: string): Promise<Blob> {
   });
   const size = 300;
   const lx = (W - size) / 2;
-  const ly = 250;
+  const ly = 290;
   ctx.save();
   ctx.beginPath();
   ctx.roundRect(lx, ly, size, size, 72);
@@ -49,23 +93,19 @@ async function drawInvite(firstName: string): Promise<Blob> {
 
   ctx.textAlign = "center";
   ctx.fillStyle = color("--color-ink-fixed");
-  ctx.font = `700 112px ${display}`;
-  ctx.fillText(copy.profileView.invite.text, W / 2, 700);
+  ctx.font = `700 108px ${display}`;
+  ctx.fillText(copy.profileView.invite.text, W / 2, 740);
 
   // The first name, shrunk to fit if it's long.
   const name = firstName.trim().slice(0, 40);
   let fontSize = 150;
   ctx.font = `700 ${fontSize}px ${display}`;
-  while (ctx.measureText(name).width > W - 160 && fontSize > 48) {
+  while (ctx.measureText(name).width > W - 280 && fontSize > 48) {
     fontSize -= 6;
     ctx.font = `700 ${fontSize}px ${display}`;
   }
-  ctx.fillStyle = color("--color-cream");
-  ctx.fillText(name, W / 2, 880);
-
-  ctx.fillStyle = color("--color-ink-fixed");
-  ctx.font = `600 52px ${display}`;
-  ctx.fillText(APP_NAME, W / 2, H - 110);
+  ctx.fillStyle = color("--color-coral-deep");
+  ctx.fillText(name, W / 2, 930);
 
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Could not make the image"))), "image/png"),
@@ -75,9 +115,10 @@ async function drawInvite(firstName: string): Promise<Blob> {
 /**
  * Opens the phone's share sheet with the picture (no link, no profile URL). Where sharing a file isn't
  * supported (most desktops) it downloads the picture instead. Returns "shared", "saved" or "cancelled".
+ * `banner` is the on-screen theme banner's <svg>, or null (a photo banner, which is never shared).
  */
-export async function shareInvite(firstName: string): Promise<"shared" | "saved" | "cancelled"> {
-  const blob = await drawInvite(firstName);
+export async function shareInvite(firstName: string, banner: SVGSVGElement | null): Promise<"shared" | "saved" | "cancelled"> {
+  const blob = await drawInvite(firstName, banner);
   const file = new File([blob], "kupeed-invite.png", { type: "image/png" });
 
   if (navigator.canShare?.({ files: [file] })) {

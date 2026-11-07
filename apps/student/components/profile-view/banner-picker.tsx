@@ -14,15 +14,15 @@ import {
 import { getSupabase } from "@/lib/supabase/client";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { Button, ErrorNote, cx } from "@/components/ui";
-import { ThemeBanner, bannerThemeLabel } from "./banner";
+import { ThemeBanner, bannerThemeLabel, isTheme } from "./banner";
 
 const c = copy.profileView.banner;
 
 type Choice = { kind: "theme"; theme: BannerTheme } | { kind: "photo"; file: File; preview: string };
 
 /**
- * Pick a Kupeed theme or use your own photo. Nothing changes until "Use this banner", and a photo is
- * only uploaded then. Replacing a photo banner deletes the old file.
+ * Pick a Kupeed theme or use your own photo. Nothing changes until "Save banner", and a photo is only
+ * uploaded then. Replacing a photo banner deletes the old file once the new one is saved.
  */
 export function BannerPicker({
   userId,
@@ -37,7 +37,7 @@ export function BannerPicker({
 }) {
   const [choice, setChoice] = useState<Choice>({
     kind: "theme",
-    theme: current?.kind === "theme" ? (current.value as BannerTheme) : "campus",
+    theme: current?.kind === "theme" && isTheme(current.value) ? current.value : "campus_doodles",
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,11 +76,9 @@ export function BannerPicker({
     }
   }
 
-  const tile = "relative aspect-[4/3] overflow-hidden rounded-2xl ring-2";
-
   return (
     <BottomSheet
-      title={c.title}
+      title={c.themesLabel}
       onClose={onClose}
       guard={() => !busy}
       footer={
@@ -90,6 +88,8 @@ export function BannerPicker({
       }
     >
       <div className="flex flex-col gap-4">
+        <h2 className="font-display text-2xl font-bold text-indigo dark:text-ink">{c.title}</h2>
+
         <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label={c.title}>
           {BANNER_THEMES.map((t) => {
             const selected = choice.kind === "theme" && choice.theme === t;
@@ -99,18 +99,19 @@ export function BannerPicker({
                 type="button"
                 role="radio"
                 aria-checked={selected}
+                aria-label={bannerThemeLabel(t)}
                 onClick={() => setChoice({ kind: "theme", theme: t })}
-                className="flex flex-col gap-1.5 text-left"
+                className={cx("relative h-[104px] overflow-hidden rounded-[20px] ring-2 active:scale-[0.98]", selected ? "ring-[3px] ring-coral" : "ring-outline")}
               >
-                <span className={cx(tile, selected ? "ring-mint" : "ring-outline")}>
-                  <ThemeBanner theme={t} className="absolute inset-0" />
-                  {selected && (
-                    <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-mint text-ink-fixed">
-                      <Check aria-hidden className="size-4" strokeWidth={3} />
-                    </span>
-                  )}
+                <ThemeBanner theme={t} className="absolute inset-0" />
+                <span className="absolute bottom-2 left-2 rounded-full bg-cream px-2.5 py-1 text-[11px] font-bold text-ink-fixed">
+                  {bannerThemeLabel(t)}
                 </span>
-                <span className="text-sm font-bold">{bannerThemeLabel(t)}</span>
+                {selected && (
+                  <span className="absolute top-2 right-2 grid size-6 place-items-center rounded-full bg-cream text-coral-deep">
+                    <Check aria-hidden className="size-4" strokeWidth={3} />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -132,17 +133,23 @@ export function BannerPicker({
           type="button"
           onClick={() => fileRef.current?.click()}
           aria-pressed={choice.kind === "photo"}
-          className={cx("flex items-center gap-3 overflow-hidden rounded-2xl bg-card p-3 text-left ring-2", choice.kind === "photo" ? "ring-mint" : "ring-outline")}
+          className={cx(
+            "flex min-h-14 items-center gap-3 rounded-[20px] border-2 border-dashed p-3 text-left",
+            choice.kind === "photo" ? "border-coral bg-card" : "border-outline",
+          )}
         >
           {choice.kind === "photo" ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={choice.preview} alt="" className="h-14 w-20 shrink-0 rounded-xl object-cover" />
+            <img src={choice.preview} alt="" className="h-11 w-14 shrink-0 rounded-xl object-cover" />
           ) : (
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-xl bg-lilac text-indigo">
-              <Camera aria-hidden className="size-6" />
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-lilac text-indigo">
+              <Camera aria-hidden className="size-5" />
             </span>
           )}
-          <span className="font-bold">{choice.kind === "photo" ? c.change : c.upload}</span>
+          <span className="flex flex-col">
+            <span className="font-bold">{choice.kind === "photo" ? c.change : c.upload}</span>
+            <span className="text-xs text-muted">{c.uploadHint}</span>
+          </span>
         </button>
 
         <p className="text-sm text-muted">{c.note}</p>

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
 import { BUCKETS, compressImage, ownedPath } from './storage';
-import type { Banner, Gender, Intent, YearLevel } from './types';
+import { DEFAULT_BANNER, type Banner, type Gender, type Intent, type YearLevel } from './types';
 
 /**
  * A student's OWN profile data, used by the onboarding screens.
@@ -48,6 +48,7 @@ export interface MyProfile {
   showHall: boolean;
   showYear: boolean;
   intent: Intent | null;
+  banner: Banner;
   photos: MyPhoto[];
   interestIds: number[];
   prompts: MyPrompt[];
@@ -82,7 +83,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     sb
       .from('profiles')
       .select(
-        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, onboarding_completed_at',
+        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, banner_kind, banner_value, onboarding_completed_at',
       )
       .eq('id', uid)
       .single(),
@@ -112,6 +113,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     showHall: p.show_hall,
     showYear: p.show_year,
     intent: p.intent,
+    banner: p.banner_kind ? { kind: p.banner_kind, value: p.banner_value } : DEFAULT_BANNER,
     photos: (photos.data ?? []).map((x) => ({
       id: x.id,
       path: x.storage_path,

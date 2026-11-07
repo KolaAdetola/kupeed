@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Sparkles } from "lucide-react";
-import { getMyMatches, type MatchSummary } from "@campus/shared";
+import { copy, getMyMatches, type MatchSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { Character } from "@/components/illustrations";
@@ -68,10 +68,14 @@ export function MatchesList() {
           <ul className="flex gap-4 overflow-x-auto pb-1">
             {fresh.map((m) => (
               <li key={m.match_id}>
-                <Link href={`/matches/${m.match_id}`} className="flex flex-col items-center gap-1.5 text-sm font-bold">
-                  <span className="rounded-full p-1 ring-3 ring-coral">{avatar(m, "size-16")}</span>
-                  {m.other.first_name}
-                </Link>
+                <div className="flex flex-col items-center gap-1.5 text-sm font-bold">
+                  <Link href={`/matches/${m.match_id}/profile`} aria-label={copy.profileView.openProfile(m.other.first_name)} className="rounded-full p-1 ring-3 ring-coral">
+                    {avatar(m, "size-16")}
+                  </Link>
+                  <Link href={`/matches/${m.match_id}`} className="min-h-6">
+                    {m.other.first_name}
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
@@ -87,8 +91,11 @@ export function MatchesList() {
           <ul>
             {chats.map((m) => (
               <li key={m.match_id}>
-                <Link href={`/matches/${m.match_id}`} className="flex min-h-16 items-center gap-3 py-2.5">
-                  {avatar(m, "size-14")}
+                <div className="flex min-h-16 items-center gap-3 py-2.5">
+                  <Link href={`/matches/${m.match_id}/profile`} aria-label={copy.profileView.openProfile(m.other.first_name)} className="shrink-0">
+                    {avatar(m, "size-14")}
+                  </Link>
+                  <Link href={`/matches/${m.match_id}`} className="flex min-w-0 flex-1 items-center gap-3">
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="flex items-center gap-1.5 font-bold">
                       {m.other.first_name}
@@ -107,7 +114,8 @@ export function MatchesList() {
                       </span>
                     )}
                   </span>
-                </Link>
+                  </Link>
+                </div>
               </li>
             ))}
           </ul>
