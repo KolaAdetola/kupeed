@@ -5,8 +5,8 @@ import Link from "next/link";
 import { BadgeCheck, Sparkles } from "lucide-react";
 import { copy, getMyMatches, type MatchSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { useSignedUrls } from "@/lib/use-signed-urls";
-import { Character } from "@/components/illustrations";
+import { requestSignedUrls } from "@/lib/use-signed-urls";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { MatchesSkeleton } from "@/components/skeletons";
 import { ErrorNote, cx } from "@/components/ui";
 
@@ -24,10 +24,15 @@ export function MatchesList() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    getMyMatches(getSupabase()).then(setMatches, (e: Error) => setError(e.message));
+    getMyMatches(getSupabase()).then(
+      (list) => {
+        // Start signing every visible thumbnail the moment the list arrives (one batch), before anything renders.
+        requestSignedUrls(list.map((m) => m.other.photos[0]?.thumb ?? m.other.photos[0]?.path));
+        setMatches(list);
+      },
+      (e: Error) => setError(e.message),
+    );
   }, []);
-
-  const thumbs = useSignedUrls((matches ?? []).map((m) => m.other.photos[0]?.thumb ?? m.other.photos[0]?.path));
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!matches) return <MatchesSkeleton />;
@@ -45,20 +50,7 @@ export function MatchesList() {
     );
   }
 
-  const avatar = (m: MatchSummary, size: string) => {
-    const p = m.other.photos[0];
-    const src = p ? thumbs[p.thumb ?? p.path] : undefined;
-    return (
-      <span className={cx("flex shrink-0 items-end justify-center overflow-hidden rounded-full bg-sunny", size)}>
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={src} alt="" className="size-full object-cover" />
-        ) : (
-          <Character body="#2EC4A6" skin="#C68B5E" className="h-[90%]" />
-        )}
-      </span>
-    );
-  };
+  const avatar = (m: MatchSummary, size: string) => <ProfilePhoto photo={m.other.photos[0]} className={cx("rounded-full", size)} />;
 
   return (
     <div className="flex flex-col gap-6">

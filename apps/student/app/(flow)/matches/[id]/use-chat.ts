@@ -25,6 +25,7 @@ import {
 } from "@campus/shared";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/supabase/client";
+import { requestSignedUrls } from "@/lib/use-signed-urls";
 
 export type ChatStatus = "loading" | "ready" | "ended" | "error";
 /** What went wrong when sending, so the screen can show the right words. */
@@ -130,6 +131,7 @@ export function useChat(matchId: string) {
         setStatus("ended"); // unmatched, blocked, expired or not yours: all look the same from here
         return;
       }
+      requestSignedUrls([found.other.photos[0]?.thumb ?? found.other.photos[0]?.path]);
       setMatch(found);
 
       const page = await loadMessages(sb, matchId);

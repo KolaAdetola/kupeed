@@ -5,8 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowLeft, BadgeCheck, Eye, MessageCircle, MoreHorizontal, Pencil, Plus, Share2, Shield } from "lucide-react";
 import { MAX_PHOTOS, copy, intentLabels, type ProfileCard } from "@campus/shared";
-import { useSignedUrls } from "@/lib/use-signed-urls";
-import { Character } from "@/components/illustrations";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { Sticker, buttonClass } from "@/components/ui";
 import { Banner } from "./banner";
 
@@ -46,9 +45,6 @@ export function ProfileView({
 }) {
   const own = mode.kind === "own";
   const main = card.photos[0];
-  const urls = useSignedUrls(card.photos.map((p) => p.thumb ?? p.path));
-  const src = (p: (typeof card.photos)[number]) => urls[p.thumb ?? p.path];
-  const avatar = main ? src(main) : undefined;
 
   const interests = card.interests ?? [];
   const shared = own ? [] : interests.filter((i) => i.shared);
@@ -103,15 +99,7 @@ export function ProfileView({
       >
         <div className="flex items-end gap-4 pl-2">
           <span className="relative m-2 block size-[104px] shrink-0 rounded-full shadow-[0_0_0_4px_var(--color-surface),0_0_0_8px_var(--color-coral)]">
-            <span className="flex size-full items-end justify-center overflow-hidden rounded-full bg-sunny">
-              {avatar ? (
-                // Signed URLs change hourly, so plain <img> beats the image optimiser here.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatar} alt={`${card.first_name}’s main photo`} className="size-full object-cover" />
-              ) : (
-                <Character body="#2EC4A6" skin="#C68B5E" className="h-[90%]" />
-              )}
-            </span>
+            <ProfilePhoto photo={main} alt={`${card.first_name}’s main photo`} className="size-full rounded-full" />
             {card.verified && (
               <span className="absolute -right-2 -bottom-2 rounded-full bg-surface p-0.5">
                 <BadgeCheck aria-label="Verified student" className="size-8 fill-mint text-ink-fixed" />
@@ -177,15 +165,9 @@ export function ProfileView({
             </div>
             <ul className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-1">
               {card.photos.map((p, i) => {
-                const url = src(p);
                 return (
                   <li key={p.path} className="shrink-0 snap-start">
-                    <span className="block h-[88px] w-[70px] overflow-hidden rounded-2xl bg-sunny">
-                      {url && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={url} alt={`${card.first_name}’s photo ${i + 1}`} className="size-full object-cover" />
-                      )}
-                    </span>
+                    <ProfilePhoto photo={p} alt={`${card.first_name}’s photo ${i + 1}`} className="h-[88px] w-[70px] rounded-2xl" />
                   </li>
                 );
               })}

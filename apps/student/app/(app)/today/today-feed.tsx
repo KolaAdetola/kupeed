@@ -15,6 +15,7 @@ import {
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { sleep, usePose } from "@/lib/motion";
+import { preloadPhotos, requestSignedUrls } from "@/lib/use-signed-urls";
 import { DecisionBar, ProfileArticle } from "@/components/match-card";
 import { MatchCelebration } from "@/components/match-celebration";
 import { FeedSkeleton } from "@/components/skeletons";
@@ -73,7 +74,12 @@ export function TodayFeed() {
 
   const load = useCallback(async () => {
     try {
-      setFeed(await getDailyFeed(getSupabase()));
+      const next = await getDailyFeed(getSupabase());
+      // Sign every card's first photo in one batch now, and load the first two images, so the cards open ready.
+      const firsts = next.cards.map((c) => c.profile.photos[0]?.path);
+      requestSignedUrls(firsts);
+      preloadPhotos(firsts.slice(0, 2));
+      setFeed(next);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -97,6 +103,7 @@ export function TodayFeed() {
       await sleep(Math.max(0, 150 - (performance.now() - startedAt))); // let the stamp land before the card leaves
       if (result.matched) setMatch(result);
       const cards = feed.cards.slice(1);
+      preloadPhotos([cards[1]?.profile.photos[0]?.path]); // the card after the next one
       setExpanded(false);
       setFeed({ ...feed, cards, remaining: cards.length, state: cards.length ? "ready" : "caught_up" });
     } catch (e) {

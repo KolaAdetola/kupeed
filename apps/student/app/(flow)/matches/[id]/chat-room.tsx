@@ -6,8 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CalendarHeart, MessageCircle, Shield } from "lucide-react";
 import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
-import { useSignedUrls } from "@/lib/use-signed-urls";
-import { Character } from "@/components/illustrations";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
 import { Composer } from "./composer";
 import { MessageBubble } from "./message-bubble";
@@ -51,9 +50,6 @@ export function ChatRoom({ matchId }: { matchId: string }) {
     return () => window.clearInterval(t);
   }, []);
 
-  const photo = match?.other.photos[0];
-  const urls = useSignedUrls([photo?.thumb ?? photo?.path]);
-  const avatarSrc = photo ? urls[photo.thumb ?? photo.path] : undefined;
 
   // Keep the newest message in view, unless the student has scrolled up to read older ones.
   const listRef = useRef<HTMLDivElement>(null);
@@ -108,15 +104,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
             aria-label={copy.profileView.openProfile(match.other.first_name)}
             className="flex min-w-0 flex-1 items-center gap-3"
           >
-            <span className="flex size-12 shrink-0 items-end justify-center overflow-hidden rounded-full bg-sunny">
-              {avatarSrc ? (
-                // Signed URLs change hourly, so plain <img> beats the image optimiser here.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={avatarSrc} alt="" className="size-full object-cover" />
-              ) : (
-                <Character body="#2EC4A6" skin="#C68B5E" className="h-[90%]" />
-              )}
-            </span>
+            <ProfilePhoto photo={match.other.photos[0]} className="size-12 rounded-full" />
             <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-xl font-bold text-indigo dark:text-ink">
               <span className="truncate">{match.other.first_name}</span>
               {match.other.verified && <BadgeCheck aria-label={c.verified} className="size-5 shrink-0 fill-mint text-ink-fixed" />}

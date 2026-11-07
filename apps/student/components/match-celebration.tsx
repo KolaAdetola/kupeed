@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { copy, type ProfileCard } from "@campus/shared";
-import { useSignedUrls } from "@/lib/use-signed-urls";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { usePose } from "@/lib/motion";
 import { buttonClass } from "@/components/ui";
 import { Character, Heart } from "@/components/illustrations";
@@ -58,9 +58,6 @@ export function MatchCelebration({
     animate: { opacity: 1, ...to },
   });
 
-  const main = other.photos[0];
-  const urls = useSignedUrls([main?.thumb ?? main?.path]);
-  const src = main ? urls[main.thumb ?? main.path] : undefined;
   const closeRef = useRef<HTMLButtonElement>(null);
   const heartRef = useRef<HTMLDivElement>(null);
 
@@ -130,12 +127,7 @@ export function MatchCelebration({
           {...slideIn({ x: 190, rotate: 16 }, { x: -16, rotate: 6 })}
           transition={{ duration: reduce ? 0.25 : 0.55, ease: [0.2, 0.8, 0.2, 1] }}
         >
-          {src ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={src} alt={`${other.first_name}'s photo`} className="size-full object-cover" />
-          ) : (
-            <Character body="#2EC4A6" skin="#C68B5E" hair="puffs" className="h-36" />
-          )}
+          <ProfilePhoto photo={other.photos[0]} alt={`${other.first_name}'s photo`} className="size-full" character={{ body: "#2EC4A6", skin: "#C68B5E", hair: "puffs", className: "h-36" }} />
         </motion.div>
       </div>
 

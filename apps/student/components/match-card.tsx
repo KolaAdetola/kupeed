@@ -4,9 +4,8 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { BookOpen, GraduationCap, Heart, Home, X } from "lucide-react";
 import { intentLabels, type ProfileCard } from "@campus/shared";
-import { useSignedUrls } from "@/lib/use-signed-urls";
+import { ProfilePhoto } from "@/components/profile-photo";
 import { haptic } from "@/lib/motion";
-import { Character } from "@/components/illustrations";
 import { Sticker, VerifiedBadge, cx } from "@/components/ui";
 import { Banner } from "@/components/profile-view/banner";
 
@@ -26,9 +25,7 @@ export function ProfileArticle({
   hideShared?: boolean;
 }) {
   const [photoIndex, setPhotoIndex] = useState(0);
-  const urls = useSignedUrls(profile.photos.map((p) => p.path));
   const photo = profile.photos[photoIndex];
-  const photoUrl = photo ? urls[photo.path] : undefined;
 
   const interests = profile.interests ?? [];
   const shared = hideShared ? [] : interests.filter((i) => i.shared);
@@ -37,15 +34,14 @@ export function ProfileArticle({
   return (
     <article className="overflow-hidden rounded-[32px] bg-card shadow-lifted">
       <div className="relative h-80 bg-sunny">
-        {photoUrl ? (
-          // Signed URLs change hourly, so plain <img> beats the image optimiser here.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={photoUrl} alt={`${profile.first_name}'s photo`} className="size-full object-cover" />
-        ) : (
-          <div className="flex size-full items-end justify-center">
-            <Character body="#2EC4A6" skin="#C68B5E" hair="puffs" className="h-64" />
-          </div>
-        )}
+        {/* The full image for the big card. A shimmer shows until it's ready; the cartoon only when there's no photo. */}
+        <ProfilePhoto
+          photo={photo}
+          size="full"
+          alt={`${profile.first_name}'s photo`}
+          className="size-full"
+          character={{ body: "#2EC4A6", skin: "#C68B5E", hair: "puffs", className: "h-64" }}
+        />
 
         {profile.photos.length > 1 && (
           <div className="absolute inset-x-3 top-3 flex gap-1" aria-hidden>
