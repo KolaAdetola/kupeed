@@ -282,6 +282,40 @@ async function purgeCoupleFiles(): Promise<Outcome> {
   return { sent: 0, removed: paths.length };
 }
 
+// ---- clean-up job: delete student ID photos after review -----------------------------
+// Privacy promise: an ID photo is deleted a few days after it's been reviewed. The database lists the ones that are due
+// (id_images_due_for_deletion, set by app_settings.id_image_retention_days); this job removes the files through the
+// Storage API and then records it with mark_id_image_deleted(). A file that can't be removed stays on the list for
+// tomorrow's run.
+async function purgeIdImages(): Promise<Outcome> {
+  const { data, error } = await db.from("id_images_due_for_deletion").select("request_id, id_image_path").limit(200);
+  if (error) throw new Error(error.message);
+  const due = (data ?? []) as { request_id: string; id_image_path: string }[];
+  if (due.length === 0) return { sent: 0, removed: 0, skipped: "no ID photos due" };
+
+  const { data: removed, error: rmError } = await db.storage.from("student-ids").remove(due.map((d) => d.id_image_path));
+  if (rmError) throw new Error(rmError.message);
+  const gone = new Set((removed ?? []).map((f: { name: string }) => f.name));
+  let done = 0;
+  for (const d of due) {
+    // Only record it as deleted when storage says it's gone. A path it didn't report might already have been removed by
+    // hand: check, and if the file really isn't there, record it. Otherwise it stays due and we try again tomorrow.
+    let deleted = gone.has(d.id_image_path);
+    if (!deleted) {
+      const slash = d.id_image_path.lastIndexOf("/");
+      const { data: found, error: listError } = await db.storage
+        .from("student-ids")
+        .list(d.id_image_path.slice(0, slash), { search: d.id_image_path.slice(slash + 1), limit: 1 });
+      deleted = !listError && (found ?? []).length === 0;
+    }
+    if (deleted) {
+      const { error: markError } = await db.rpc("mark_id_image_deleted", { p_request: d.request_id });
+      if (!markError) done++;
+    }
+  }
+  return { sent: 0, removed: done };
+}
+
 // ---- entry point ----------------------------------------------------------------
 
 Deno.serve(async (req) => {
@@ -306,6 +340,7 @@ Deno.serve(async (req) => {
     if (body.job === "daily_drop") outcome = await dailyDrop();
     else if (body.job === "announcements") outcome = await announcements();
     else if (body.job === "purge_couple_files") outcome = await purgeCoupleFiles();
+    else if (body.job === "purge_id_images") outcome = await purgeIdImages();
     else if (body.type === "INSERT" && body.id && body.table === "messages") outcome = await newMessage(body.id);
     else if (body.type === "INSERT" && body.id && body.table === "matches") outcome = await newMatch(body.id);
 

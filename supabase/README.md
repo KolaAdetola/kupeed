@@ -55,7 +55,7 @@ Moderators **cannot** read chats. They only see the messages saved with a report
 ## Still to build outside SQL (Edge Functions)
 
 - **Paging the on-call moderator:** a webhook on new `reports` where the category has `page_on_call` set. Send email with Resend and a push.
-- **ID image cleanup** (daily): read `id_images_due_for_deletion`, delete the files with the Storage API, then call `mark_id_image_deleted`.
+- **ID image cleanup** is built: the `send-push` function's `purge_id_images` job (scheduled daily by `20261121000000_launch_hardening.sql`) deletes the files and records it. Redeploy `send-push` after pulling this.
 - **Account deletion:** call `auth.admin.deleteUser` with the service role. The user's data cascades away; reports and the audit log are kept with the user removed.
 - **Adding a school email after signing up with a personal one:** update the auth email so Supabase sends a confirmation, and the trigger verifies them once it's confirmed.
 
