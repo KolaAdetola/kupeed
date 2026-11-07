@@ -977,7 +977,10 @@ export const copy = {
     // When you bump a version in legal.ts, add a line for it here.
     changes: {
       terms: { '1.0': 'First version.' },
-      privacy: { '1.0': 'First version.' },
+      privacy: {
+        '1.0': 'First version.',
+        '1.1': 'Now explains meetup plans and the trusted-friend link, Couples mode, games and campus events, who we use to run Kupeed, and how long Couples mode memories are kept.',
+      },
       guidelines: { '1.0': 'First version.' },
     } as Record<string, Record<string, string>>,
     changesFallback: 'Updated. Read the full text for details.',

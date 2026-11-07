@@ -17,7 +17,7 @@ export const REQUIRED_DOCUMENTS: LegalDocument[] = ['terms', 'privacy', 'guideli
  */
 export const LEGAL_VERSIONS: Record<ConsentDocument, string> = {
   terms: '1.0',
-  privacy: '1.0',
+  privacy: '1.1',
   guidelines: '1.0',
   id_processing: '1.0',
   marketing: '1.0',

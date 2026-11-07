@@ -13,6 +13,10 @@ We collect only what Kupeed needs to work and to keep students safe. We do not s
 - **Verification:** your school email or a photo of your student ID, and the result of the check.
 - **Using Kupeed:** who you said Interested or Pass to, your matches, your messages, and when you were last active.
 - **Safety:** blocks, hides and reports, and the messages saved with a report.
+- **Meetup plans:** the place and time you plan with a match, whether you accepted, and when you checked in that you were safe.
+- **Games:** your answers and moves in games you play in a chat.
+- **Couples mode:** if you and a match turn it on, the notes, memories (photos and short notes) and planned dates you keep together.
+- **Campus:** your RSVPs to events, and your answers to the question of the day and to campus votes.
 - **Notifications:** if you turn on push notifications, a token from your browser that lets us send them.
 - **Consents:** which documents and options you accepted, which version, when, and the browser details sent with that choice (user agent).
 
@@ -29,24 +33,28 @@ We collect only what Kupeed needs to work and to keep students safe. We do not s
 
 - **Other students** see only what your profile card shows: your first name, photos, prompts, stickers and course, plus your year or hall only if you choose to show them. They never see your birth date or email.
 - Nobody is told who passed on them, hid them or blocked them.
+- **A trusted friend, if you choose.** When you share a meetup plan, we make a private link. Anyone who has the link can open it without signing in and see your first name, your match's first name and whether they are verified, the place, the time, and whether you have checked in. They see nothing else. The link stops working 12 hours after the meetup starts. Only send it to someone you trust.
+- **Couples mode** notes, memories and dates are visible only to you and your partner. If either of you reports the other, they can be saved with the report so our team can review them.
+- **Events and votes:** other students and our team see only totals, never who RSVP'd or how anyone voted. Answers to the question of the day appear only as percentages.
+- **Games:** your hidden answers stay hidden until both of you have finished. The games you play appear in your chat, so they can be reported like any message.
 - **Moderators** see reports and the evidence saved with them. They cannot browse anyone's chats.
 - **Verification reviewers** see your student ID photo only while reviewing it.
 
 ## 5. Student ID photos and emails
 
-Your ID photo is used only to check you are a student, and is then deleted. We keep the outcome of the check. Where we only need to compare email addresses, for example to stop a banned person coming back, we store a scrambled (hashed) version instead of the address.
+Your ID photo is used only to check you are a student, and is deleted a few days after it has been reviewed. We keep the outcome of the check. Where we only need to compare email addresses, for example to stop a banned person coming back, we store a scrambled (hashed) version instead of the address.
 
 ## 6. Who we share data with
 
-We do not sell your data or share it for advertising. We use service providers to host Kupeed and deliver notifications, and they may process data only on our instructions. We may share information with the authorities where the law requires it or to protect someone from serious harm.
+We do not sell your data or share it for advertising. We use service providers to host Kupeed and keep its database and files (Supabase and Vercel), to send emails, and to deliver notifications through your browser's push service. They may process data only on our instructions. Some of them may store data on servers outside Nigeria. We may share information with the authorities where the law requires it or to protect someone from serious harm.
 
 ## 7. How long we keep it
 
-We keep your profile and messages while your account is open. When you delete your account we delete your profile and chats. We keep a small number of records where there is a safety or legal reason: the moderation log, reports already made, and the record of your consents.
+We keep your profile and messages while your account is open. When you delete your account (Me, then Settings), we delete your profile, photos, chats, and your Couples mode notes and memories. If Couples mode ends without you deleting your account, you and your partner can still look at your memories for 30 days, and then we delete them. We keep a small number of records where there is a safety or legal reason: the moderation log, reports already made, and the record of your consents.
 
 ## 8. Cookies
 
-Kupeed uses one cookie to keep you signed in. We do not use advertising or tracking cookies.
+Kupeed uses one cookie to keep you signed in. We also keep small things in your browser, such as the links that load your photos faster and whether you have already seen an animation. We do not use advertising or tracking cookies.
 
 ## 9. Your rights
 
