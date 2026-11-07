@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronRight, Image as ImageIcon, LogOut, Lock, Settings, ShieldCheck } from "lucide-react";
-import { copy, disablePush, getProfileCard, type Banner, type ProfileCard, type VerificationStatus } from "@campus/shared";
+import { copy, disablePush, friendlyError, getProfileCard, type Banner, type ProfileCard, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { shareInvite } from "@/lib/share-invite";
 import { BottomSheet } from "@/components/bottom-sheet";
@@ -46,7 +46,7 @@ export function MePanel() {
         .select("first_name, verification_status, onboarding_completed_at")
         .eq("id", data.user.id)
         .single();
-      if (error) return setError(error.message);
+      if (error) return setError(friendlyError(error));
       setMe(row as Me);
       if ((row as Me).onboarding_completed_at) {
         // The same card other students get, so this is exactly what they see.

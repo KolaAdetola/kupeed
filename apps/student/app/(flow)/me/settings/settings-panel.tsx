@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, ChevronRight, LogOut, PauseCircle, Trash2 } from "lucide-react";
-import { LEGAL_PATHS, REQUIRED_DOCUMENTS, copy, disablePush } from "@campus/shared";
+import { LEGAL_PATHS, REQUIRED_DOCUMENTS, copy, disablePush, friendlyError } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { ErrorNote, Spinner, cx } from "@/components/ui";
@@ -27,7 +27,7 @@ export function SettingsPanel() {
       if (!data.user) return;
       setUserId(data.user.id);
       const { data: p, error } = await sb.from("profiles").select("is_paused").eq("id", data.user.id).single();
-      if (error) setError(error.message);
+      if (error) setError(friendlyError(error));
       else setPaused(Boolean(p.is_paused));
     });
   }, []);
@@ -39,7 +39,7 @@ export function SettingsPanel() {
     const { error } = await getSupabase().from("profiles").update({ is_paused: next }).eq("id", userId);
     if (error) {
       setPaused(!next);
-      setError(error.message);
+      setError(friendlyError(error));
     }
   }
 

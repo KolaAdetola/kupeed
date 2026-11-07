@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { BadgeCheck, Sparkles } from "lucide-react";
-import { copy, getMyMatches, type MatchSummary } from "@campus/shared";
+import { copy, friendlyError, getMyMatches, type MatchSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { requestSignedUrls } from "@/lib/use-signed-urls";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -30,7 +30,7 @@ export function MatchesList() {
         requestSignedUrls(list.map((m) => m.other.photos[0]?.thumb ?? m.other.photos[0]?.path));
         setMatches(list);
       },
-      (e: Error) => setError(e.message),
+      (e) => setError(friendlyError(e)),
     );
   }, []);
 

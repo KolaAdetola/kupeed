@@ -837,6 +837,12 @@ export const copy = {
     },
     struck: { body: (name: string) => `You and ${name} are official.`, open: 'Open Us', stay: 'Not now' },
   },
+  errors: {
+    offline: 'We couldn’t reach ' + APP_NAME + '. Check your connection and try again.',
+    signedOut: 'Please sign in again to continue.',
+    notAllowed: 'You can’t do that right now.',
+    generic: 'Something went wrong. Please try again.',
+  },
   notices: {
     title: 'Notices',
     row: 'Notices',

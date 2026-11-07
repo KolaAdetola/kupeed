@@ -2,6 +2,7 @@ export * from './types';
 export * from './rpc';
 export * from './storage';
 export * from './copy';
+export * from './errors';
 export * from './profile';
 export * from './profile-strength';
 export * from './legal';

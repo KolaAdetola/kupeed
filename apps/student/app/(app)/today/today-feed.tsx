@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   copy,
+  friendlyError,
   getDailyFeed,
   recordDecision,
   type DailyFeed,
@@ -81,7 +82,7 @@ export function TodayFeed() {
       preloadPhotos(firsts.slice(0, 2));
       setFeed(next);
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     }
   }, []);
 
@@ -107,7 +108,7 @@ export function TodayFeed() {
       setExpanded(false);
       setFeed({ ...feed, cards, remaining: cards.length, state: cards.length ? "ready" : "caught_up" });
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
       setLeaving(null); // it didn't go through: the card stays, so drop the stamp
     } finally {
       setBusy(false);

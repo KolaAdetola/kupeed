@@ -7,6 +7,7 @@ import { ArrowLeft, Clock, Lock, Upload } from "lucide-react";
 import {
   BUCKETS,
   compressImage,
+  friendlyError,
   copy,
   getMyVerification,
   LEGAL_PATHS,
@@ -31,7 +32,7 @@ export function VerifyFlow() {
     try {
       setState(await getMyVerification(getSupabase()));
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     }
   }, []);
 
@@ -59,7 +60,7 @@ export function VerifyFlow() {
       await submitIdVerification(sb, path);
       await load();
     } catch (e) {
-      setError((e as Error).message);
+      setError(friendlyError(e));
     } finally {
       setBusy(false);
     }

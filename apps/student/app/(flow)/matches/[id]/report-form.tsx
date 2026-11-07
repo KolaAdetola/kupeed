@@ -5,6 +5,7 @@ import { Check } from "lucide-react";
 import {
   REPORT_DETAILS_MAX_LENGTH,
   copy,
+  friendlyError,
   loadReportCategories,
   submitReport,
   type ProfileCard,
@@ -66,7 +67,7 @@ export function ReportForm({
       );
     } catch (e) {
       // These messages are written for students (for example the daily report limit).
-      setError((e as Error).message || copy.chatSafety.failed);
+      setError(friendlyError(e, copy.chatSafety.failed));
       setBusy(false);
     }
   }
