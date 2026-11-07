@@ -130,4 +130,6 @@ body {
   ::view-transition-group(.profile-morph) { animation-duration: 0.01ms; }
   .shimmer::after { animation: none; opacity: 0; }
   .twinkle { animation: none; opacity: 0; }
+  /* The helper classes used on icons, badges, toasts and the loading dots. */
+  .animate-float, .animate-badge-bounce, .animate-bounce, .animate-pulse { animation: none; }
 }
