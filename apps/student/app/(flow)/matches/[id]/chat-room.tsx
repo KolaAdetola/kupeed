@@ -12,17 +12,20 @@ import { Composer } from "./composer";
 import { MessageBubble } from "./message-bubble";
 import { snippetOf } from "./quote";
 import { usePose } from "@/lib/motion";
-import { SafetySheet } from "./safety-sheet";
 import { TypingDots } from "@/components/typing-dots";
 import { PlanCard } from "@/components/meetup/plan-card";
-import { PlanSheet } from "@/components/meetup/plan-sheet";
 import { useToast } from "@/components/toast";
 import { GameCard, GameResultCard } from "@/components/games/game-card";
 import { CoupleCard } from "@/components/couples/couple-card";
-import { PlaySheet } from "@/components/games/play-sheet";
 import { isOpen, type GameType } from "@campus/shared";
 import { takeDraft } from "@/components/games/helpers";
 import { useChat } from "./use-chat";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const SafetySheet = dynamic(() => import("./safety-sheet").then((m) => m.SafetySheet), { ssr: false });
+const PlanSheet = dynamic(() => import("@/components/meetup/plan-sheet").then((m) => m.PlanSheet), { ssr: false });
+const PlaySheet = dynamic(() => import("@/components/games/play-sheet").then((m) => m.PlaySheet), { ssr: false });
 
 const c = copy.chat;
 const GROUP_GAP_MS = 5 * 60 * 1000;

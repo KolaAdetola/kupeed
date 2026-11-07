@@ -5,11 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { copy, getMyMatches, getProfileCard, type ProfileCard } from "@campus/shared";
 import { useCouple } from "@/components/couples/couple-provider";
-import { MakeOfficialSheet } from "@/components/couples/make-official-sheet";
 import { getSupabase } from "@/lib/supabase/client";
 import { ProfileView } from "@/components/profile-view/profile-view";
 import { Button, ErrorNote, Spinner, buttonClass } from "@/components/ui";
-import { SafetySheet } from "../safety-sheet";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const MakeOfficialSheet = dynamic(() => import("@/components/couples/make-official-sheet").then((m) => m.MakeOfficialSheet), { ssr: false });
+const SafetySheet = dynamic(() => import("../safety-sheet").then((m) => m.SafetySheet), { ssr: false });
 
 const c = copy.profileView;
 

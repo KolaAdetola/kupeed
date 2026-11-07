@@ -24,12 +24,15 @@ export function ProfilePhoto({
   alt = "",
   className,
   character,
+  eager = false,
 }: {
   photo: Pick<Photo, "path" | "thumb"> | null | undefined;
   size?: "thumb" | "full";
   alt?: string;
   className?: string;
   character?: CharacterProps;
+  /** Load straight away (the big card at the top of the screen). Everything else loads as it nears the screen. */
+  eager?: boolean;
 }) {
   const path = photo ? (size === "thumb" ? (photo.thumb ?? photo.path) : photo.path) : null;
   const entry = useSignedPhotos(path ? [path] : [])[path ?? ""];
@@ -65,6 +68,7 @@ export function ProfilePhoto({
               src={url}
               alt={alt}
               decoding="async"
+              loading={eager ? "eager" : "lazy"}
               onLoad={() => setLoadedUrl(url)}
               onError={() => setBrokenUrl(url)}
               className={cx(

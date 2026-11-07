@@ -16,10 +16,13 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useToast } from "@/components/toast";
 import { Button, ErrorNote, Spinner } from "@/components/ui";
 import { ThemeBanner, isTheme } from "@/components/profile-view/banner";
-import { BannerPicker } from "@/components/profile-view/banner-picker";
-import { PreviewSheet } from "./preview-sheet";
 import { ProfileSections, type SectionKey } from "./profile-sections";
 import { EditSheets } from "./section-sheets";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const BannerPicker = dynamic(() => import("@/components/profile-view/banner-picker").then((m) => m.BannerPicker), { ssr: false });
+const PreviewSheet = dynamic(() => import("./preview-sheet").then((m) => m.PreviewSheet), { ssr: false });
 
 const c = copy.editProfile;
 

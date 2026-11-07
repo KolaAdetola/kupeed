@@ -3,7 +3,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { copy, getCoupleHome, getCoupleStatus, type CoupleHome, type CoupleStatusInfo } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { MatchCelebration } from "@/components/match-celebration";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const MatchCelebration = dynamic(() => import("@/components/match-celebration").then((m) => m.MatchCelebration), { ssr: false });
 
 type Value = {
   /** The student's open couple (requested or active), or null. `loaded` is false until we've asked. */

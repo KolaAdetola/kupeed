@@ -6,10 +6,13 @@ import { ArrowLeft, Lock, Plus, Trash2 } from "lucide-react";
 import { BUCKETS, MEMORY_PAGE_SIZE, WALL_TILTS, copy, deleteMemory, formatCoupleDate, loadMemories, type CoupleMemory } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
-import { AddMemorySheet } from "@/components/couples/add-memory-sheet";
 import { useCoupleHome } from "@/components/couples/use-couple-home";
 import { useToast } from "@/components/toast";
 import { Button, ErrorNote, Spinner, cx } from "@/components/ui";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const AddMemorySheet = dynamic(() => import("@/components/couples/add-memory-sheet").then((m) => m.AddMemorySheet), { ssr: false });
 
 const c = copy.couples.memories;
 

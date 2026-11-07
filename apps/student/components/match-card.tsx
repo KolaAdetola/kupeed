@@ -38,6 +38,7 @@ export function ProfileArticle({
         <ProfilePhoto
           photo={photo}
           size="full"
+          eager
           alt={`${profile.first_name}'s photo`}
           className="size-full"
           character={{ body: "#2EC4A6", skin: "#C68B5E", hair: "puffs", className: "h-64" }}

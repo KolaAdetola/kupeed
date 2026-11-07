@@ -17,13 +17,16 @@ import {
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PhotoCircle } from "@/components/games/avatar";
-import { PlaySheet } from "@/components/games/play-sheet";
-import { AddMemorySheet } from "@/components/couples/add-memory-sheet";
-import { NoteSheet } from "@/components/couples/note-sheet";
-import { PlanDateSheet } from "@/components/couples/plan-date-sheet";
 import { useCoupleHome } from "@/components/couples/use-couple-home";
 import { useToast } from "@/components/toast";
 import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const PlaySheet = dynamic(() => import("@/components/games/play-sheet").then((m) => m.PlaySheet), { ssr: false });
+const AddMemorySheet = dynamic(() => import("@/components/couples/add-memory-sheet").then((m) => m.AddMemorySheet), { ssr: false });
+const NoteSheet = dynamic(() => import("@/components/couples/note-sheet").then((m) => m.NoteSheet), { ssr: false });
+const PlanDateSheet = dynamic(() => import("@/components/couples/plan-date-sheet").then((m) => m.PlanDateSheet), { ssr: false });
 
 const c = copy.couples.home;
 

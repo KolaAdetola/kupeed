@@ -9,11 +9,14 @@ import { getSupabase } from "@/lib/supabase/client";
 import { shareInvite } from "@/lib/share-invite";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { useToast } from "@/components/toast";
-import { BannerPicker } from "@/components/profile-view/banner-picker";
 import { ProfileView } from "@/components/profile-view/profile-view";
 import { ErrorNote, Spinner, VerificationPill } from "@/components/ui";
-import { PreviewSheet } from "@/app/(flow)/me/edit/preview-sheet";
 import { StrengthCard } from "./strength-card";
+import dynamic from "next/dynamic";
+
+// Loaded the first time it's opened, so it isn't part of this page's first download.
+const BannerPicker = dynamic(() => import("@/components/profile-view/banner-picker").then((m) => m.BannerPicker), { ssr: false });
+const PreviewSheet = dynamic(() => import("@/app/(flow)/me/edit/preview-sheet").then((m) => m.PreviewSheet), { ssr: false });
 
 const c = copy.profileView;
 
