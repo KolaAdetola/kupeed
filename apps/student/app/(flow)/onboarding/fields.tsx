@@ -91,7 +91,7 @@ export function Toggle({
         aria-checked={checked}
         aria-label={label}
         onClick={() => onChange(!checked)}
-        className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", checked ? "bg-mint" : "bg-outline")}
+        className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", checked ? "bg-mint" : "bg-outline")}
       >
         <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", checked ? "left-6" : "left-1")} />
       </button>

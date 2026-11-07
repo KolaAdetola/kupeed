@@ -46,7 +46,7 @@ export function MarketingCard({ userId }: { userId: string }) {
           aria-checked={on}
           aria-labelledby="marketing-label"
           onClick={toggle}
-          className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", on ? "bg-mint" : "bg-outline")}
+          className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", on ? "bg-mint" : "bg-outline")}
         >
           <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", on ? "left-6" : "left-1")} />
         </button>

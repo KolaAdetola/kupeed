@@ -98,7 +98,7 @@ export function Composer({
             type="button"
             aria-label={c.reply.cancel}
             onClick={onCancelReply}
-            className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sunk text-muted"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sunk text-muted"
           >
             <X aria-hidden className="size-4" />
           </button>
@@ -111,7 +111,7 @@ export function Composer({
         <div className="flex flex-col gap-3 rounded-3xl bg-card p-3 shadow-soft">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-bold tracking-wider text-muted uppercase">{c.tray.stickers}</h2>
-            <button type="button" aria-label={c.tray.close} onClick={() => setTray(false)} className="flex size-8 items-center justify-center rounded-full bg-sunk text-muted">
+            <button type="button" aria-label={c.tray.close} onClick={() => setTray(false)} className="flex size-11 items-center justify-center rounded-full bg-sunk text-muted">
               <X aria-hidden className="size-4" />
             </button>
           </div>

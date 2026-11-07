@@ -87,7 +87,7 @@ export function SafetySheet({
               <h2 id="safety-title" ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold text-indigo outline-none dark:text-ink">
                 {c.title}
               </h2>
-              <button type="button" aria-label={c.close} onClick={onClose} className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunk text-muted">
+              <button type="button" aria-label={c.close} onClick={onClose} className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sunk text-muted">
                 <X aria-hidden className="size-5" />
               </button>
             </div>

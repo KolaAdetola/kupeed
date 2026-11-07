@@ -64,7 +64,7 @@ export function MatchesList() {
                   <Link href={`/matches/${m.match_id}/profile`} aria-label={copy.profileView.openProfile(m.other.first_name)} className="rounded-full p-1 ring-3 ring-coral">
                     {avatar(m, "size-16")}
                   </Link>
-                  <Link href={`/matches/${m.match_id}`} className="min-h-6">
+                  <Link href={`/matches/${m.match_id}`} className="inline-flex min-h-11 items-center">
                     {m.other.first_name}
                   </Link>
                 </div>

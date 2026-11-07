@@ -172,7 +172,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                 restoreFrom.current = listRef.current?.scrollHeight ?? null;
                 chat.loadEarlier();
               }}
-              className="mx-auto mb-2 min-h-10 rounded-full bg-card px-4 text-sm font-bold text-indigo shadow-soft dark:text-ink"
+              className="mx-auto mb-2 min-h-11 rounded-full bg-card px-4 text-sm font-bold text-indigo shadow-soft dark:text-ink"
             >
               {chat.loadingMore ? c.loadingEarlier : c.loadEarlier}
             </button>

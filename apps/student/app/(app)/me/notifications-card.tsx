@@ -129,7 +129,7 @@ export function NotificationsCard({ userId }: { userId: string }) {
                   aria-checked={settings[key]}
                   aria-labelledby={`${key}-label`}
                   onClick={() => toggle(key)}
-                  className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", settings[key] ? "bg-mint" : "bg-outline")}
+                  className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", settings[key] ? "bg-mint" : "bg-outline")}
                 >
                   <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", settings[key] ? "left-6" : "left-1")} />
                 </button>

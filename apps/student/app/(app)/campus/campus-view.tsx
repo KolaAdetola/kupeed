@@ -116,7 +116,7 @@ function SectionHeader({ id, title, href }: { id: string; title: string; href: s
       <h2 id={id} className="font-display text-xl font-bold text-indigo dark:text-ink">
         {title}
       </h2>
-      <Link href={href} className="min-h-6 text-sm font-bold text-coral-text underline underline-offset-4">
+      <Link href={href} className="inline-flex min-h-11 items-center text-sm font-bold text-coral-text underline underline-offset-4">
         {c.socials.seeAll}
       </Link>
     </div>

@@ -135,7 +135,7 @@ export function PromptsStep({ draft, catalog, onChange }: StepProps) {
                 type="button"
                 aria-label={c.removePrompt}
                 onClick={() => onChange({ prompts: rows.filter((_, idx) => idx !== i) })}
-                className="flex size-9 items-center justify-center rounded-full bg-sunk text-muted"
+                className="flex size-11 items-center justify-center rounded-full bg-sunk text-muted"
               >
                 <X aria-hidden className="size-4" />
               </button>

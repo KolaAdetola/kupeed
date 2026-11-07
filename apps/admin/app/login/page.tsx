@@ -106,7 +106,7 @@ export default function LoginPage() {
             <Button type="submit" size="lg" disabled={busy}>
               {busy ? "Please wait…" : mode === "code" && !sent ? "Send code" : "Sign in"}
             </Button>
-            <button type="button" onClick={switchMode} className="min-h-10 text-sm font-semibold text-muted underline">
+            <button type="button" onClick={switchMode} className="min-h-11 text-sm font-semibold text-muted underline">
               {mode === "password" ? "Email me a code instead" : "Use my password instead"}
             </button>
           </form>

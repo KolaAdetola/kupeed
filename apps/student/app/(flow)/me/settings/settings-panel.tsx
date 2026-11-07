@@ -86,7 +86,7 @@ export function SettingsPanel() {
             aria-checked={paused}
             aria-labelledby="pause-label"
             onClick={togglePause}
-            className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors", paused ? "bg-mint" : "bg-outline")}
+            className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", paused ? "bg-mint" : "bg-outline")}
           >
             <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", paused ? "left-6" : "left-1")} />
           </button>

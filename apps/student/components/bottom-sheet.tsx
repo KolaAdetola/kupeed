@@ -89,7 +89,7 @@ export function BottomSheet({
             type="button"
             aria-label={copy.editProfile.close}
             onClick={requestClose}
-            className="flex size-10 shrink-0 items-center justify-center rounded-full bg-sunk text-muted"
+            className="flex size-11 shrink-0 items-center justify-center rounded-full bg-sunk text-muted"
           >
             <X aria-hidden className="size-5" />
           </button>

@@ -241,7 +241,7 @@ export function MessageBubble({
                     aria-pressed={yours}
                     aria-label={yours ? c.reactions.yours(s?.label ?? slug) : c.reactions.count(s?.label ?? slug, n)}
                     className={cx(
-                      "flex h-8 items-center gap-1 rounded-full px-2.5 text-sm",
+                      "relative flex h-8 items-center gap-1 rounded-full px-2.5 text-sm after:absolute after:inset-x-0 after:-inset-y-1.5 after:content-['']",
                       yours ? "bg-sunny text-ink-fixed" : "bg-card text-ink shadow-soft",
                     )}
                   >
@@ -267,7 +267,7 @@ export function MessageBubble({
                       onReact(r.slug);
                       setOpen(false);
                     }}
-                    className={cx("flex size-10 items-center justify-center rounded-full text-xl", myReaction === r.slug && "bg-sunny")}
+                    className={cx("flex size-11 items-center justify-center rounded-full text-xl", myReaction === r.slug && "bg-sunny")}
                   >
                     <span aria-hidden>{r.glyph}</span>
                   </button>
@@ -280,7 +280,7 @@ export function MessageBubble({
                 setOpen(false);
                 onReply();
               }}
-              className="flex h-10 items-center gap-1.5 rounded-full bg-sunk px-3 text-sm font-bold text-indigo dark:text-ink"
+              className="flex h-11 items-center gap-1.5 rounded-full bg-sunk px-3 text-sm font-bold text-indigo dark:text-ink"
             >
               <Reply aria-hidden className="size-4" />
               {c.reply.action}

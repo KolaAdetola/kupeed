@@ -133,7 +133,7 @@ export function RulesSection() {
               aria-labelledby="require-id-label"
               disabled={!canEdit || idRequired === null}
               onClick={toggleIdRequired}
-              className={`relative h-8 w-13 shrink-0 rounded-full transition-colors disabled:opacity-60 ${idRequired ? "bg-mint" : "bg-outline"}`}
+              className={`relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] disabled:opacity-60 ${idRequired ? "bg-mint" : "bg-outline"}`}
             >
               <span className={`absolute top-1 size-6 rounded-full bg-white transition-all ${idRequired ? "left-6" : "left-1"}`} />
             </button>
