@@ -8,6 +8,7 @@ There are two Next.js apps and one shared package. Both apps use the same Supaba
 apps/
   student/     installable web app (PWA) for students        → localhost:3000
   admin/       moderation dashboard for the safety team      → localhost:3001
+  web/         the marketing site and waitlist (static HTML)  → localhost:3002
 packages/
   shared/      design tokens, RPC helpers, types, microcopy, image compression
 supabase/
@@ -58,12 +59,15 @@ To test on your phone, open `http://<your-laptop-ip>:3000` on the same Wi-Fi. In
 
 ## Deploying to Vercel
 
-Create **two Vercel projects** from the same repo:
+Create **three Vercel projects** from the same repo:
 
 | Project | Root Directory | Environment variables |
 |---|---|---|
 | student | `apps/student` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY` (the public key only: without it, notifications can't be turned on) |
 | admin | `apps/admin` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` |
+| web | `apps/web` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_APP_URL`, and (once they exist) `NEXT_PUBLIC_INSTAGRAM_URL`, `NEXT_PUBLIC_TIKTOK_URL` |
+
+Suggested addresses: the marketing site at `kupeed.<your domain>`, the student app at `app.kupeed.<your domain>`, the admin dashboard on its own address. The student app also serves the Terms, Privacy and Guidelines pages, and the marketing site links to them there.
 
 These are `NEXT_PUBLIC_` values baked in at build time, so redeploy after changing one. Never put a service-role key or the VAPID private key in Vercel: the private key and `WEBHOOK_SECRET` belong in the `send-push` Edge Function's secrets.
 
@@ -73,7 +77,8 @@ Vercel detects pnpm and Turborepo automatically. Give the admin app its own doma
 
 | Command | What it does |
 |---|---|
-| `pnpm dev` | both apps in dev mode |
+| `pnpm dev` | all apps in dev mode |
+| `pnpm dev:web` | just the marketing site (localhost:3002) |
 | `pnpm build` | production build of everything |
 | `pnpm lint` / `pnpm typecheck` | lint and type checks |
 | `pnpm db:types` | generates full Supabase types into `packages/shared/src/database.types.ts` (needs `supabase link`) |
@@ -86,3 +91,17 @@ Vercel detects pnpm and Turborepo automatically. Give the admin app its own doma
 4. **Chat:** the `messages` table, Supabase Realtime, conversation starters, sticker reactions and the safety menu (`unmatch`, `block_user`, `submit_report`)
 5. **Admin:** the reports queue, users and insights
 6. ~~Web push~~ ✓ (setup steps in `supabase/README.md`: keys, the `send-push` Edge Function, the migration and two Vault secrets). Then run the pilot.
+
+## The marketing site and the waitlist (`apps/web`)
+
+A static site: `pnpm --filter web build` exports plain HTML into `apps/web/out/`, then `scripts/strip-next-runtime.mjs` removes the framework's JavaScript from it. The page needs none: the FAQ is native `<details>` and the one interactive part, the waitlist form, is `apps/web/public/waitlist.js` (plain JavaScript, about 3 KB). Check it locally with `pnpm --filter web build && pnpm --filter web start`. All the wording lives in `packages/shared/src/landing-copy.ts`.
+
+How a sign-up flows: the form posts to the **`waitlist` Edge Function**, which checks Cloudflare Turnstile, calls the database (`join_waitlist`, which only the service role can run, so the bot check can't be skipped) and sends the confirmation email with Resend. The link in that email opens `/confirm` on the marketing site, which confirms in the browser. Staff see counts and export the launch list in **Admin → Waitlist** (admins only; each export is audited).
+
+Setup (details in `supabase/functions/waitlist/.env.example`):
+
+1. Run `supabase/migrations/20261122000000_waitlist.sql`.
+2. Create a **Cloudflare Turnstile** widget (it gives a site key and a secret key). Cloudflare's test keys work for local development.
+3. Create a **Resend** account, verify your sending domain (SPF and DKIM), and make an API key.
+4. Deploy the `waitlist` function (Dashboard → Edge Functions) with **Verify JWT off**, and set its secrets: `TURNSTILE_SECRET`, `RESEND_API_KEY`, `WAITLIST_FROM`, `SITE_URL`, `WAITLIST_HASH_SALT`.
+5. Set the `apps/web` environment variables above in Vercel, and redeploy after changing any of them (they are baked in at build time).

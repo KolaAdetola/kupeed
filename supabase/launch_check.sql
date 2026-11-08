@@ -17,15 +17,16 @@ from (values
   ('games',              to_regclass('public.game_sessions') is not null,                                       '20261119000001_games.sql'),
   ('couples',            to_regclass('public.couples') is not null,                                             '20261120000001_couples.sql'),
   ('launch hardening',   not has_function_privilege('anon', 'public.admin_reach()', 'execute'),                 '20261121000000_launch_hardening.sql'),
-  ('ID cleanup fix',     exists (select 1 from pg_constraint where conname = 'verification_requests_id_image_present'), '20261121000001_fix_id_image_cleanup.sql')
+  ('ID cleanup fix',     exists (select 1 from pg_constraint where conname = 'verification_requests_id_image_present'), '20261121000001_fix_id_image_cleanup.sql'),
+  ('waitlist',           to_regclass('public.waitlist') is not null,                                            '20261122000000_waitlist.sql')
 ) as t(check_name, ok, fix);
 
--- 2. Are the scheduled jobs set up? You should see all 10 rows, each with active = true. A missing one means that job isn't scheduled:
+-- 2. Are the scheduled jobs set up? You should see all 11 rows, each with active = true. A missing one means that job isn't scheduled:
 --    run the matching cron.schedule line from its migration (they're all in supabase/migrations).
 select jobname, schedule, active
 from cron.job
 where jobname in ('daily-suggestions', 'expire-quiet-matches', 'lift-expired-suspensions', 'push-daily-drop', 'push-announcements',
-                  'advance-year-levels', 'expire-games', 'couples-maintenance', 'couples-purge-files', 'purge-id-images')
+                  'advance-year-levels', 'expire-games', 'couples-maintenance', 'couples-purge-files', 'purge-id-images', 'waitlist-cleanup')
 order by jobname;
 
 -- 3. Are the push secrets in the Vault? You should see both names. (Only the names are shown, never the values.)
