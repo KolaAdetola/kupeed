@@ -981,6 +981,7 @@ export const copy = {
       privacy: {
         '1.0': 'First version.',
         '1.1': 'Now explains meetup plans and the trusted-friend link, Couples mode, games and campus events, who we use to run Kupeed, and how long Couples mode memories are kept.',
+        '1.2': 'Now explains the waitlist on our website: what we collect, how long we keep it, and how to unsubscribe.',
       },
       guidelines: { '1.0': 'First version.' },
     } as Record<string, Record<string, string>>,

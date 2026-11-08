@@ -20,6 +20,19 @@ We collect only what Kupeed needs to work and to keep students safe. We do not s
 - **Notifications:** if you turn on push notifications, a token from your browser that lets us send them.
 - **Consents:** which documents and options you accepted, which version, when, and the browser details sent with that choice (user agent).
 
+### The waitlist (before you have an account)
+
+If you join the Kupeed waitlist on our website, we collect only:
+
+- your **email address**
+- your **year level**
+- your **tick that you are 18 or older**, with the version of the wording you agreed to
+- where you came from, if the link you used carried a source (for example a campaign name)
+
+We use these to confirm your email, to tell you when Kupeed opens, and to count how many people are interested. You confirm by clicking a link in an email, and every email we send has an unsubscribe link. Sign-ups that are not confirmed within 14 days are deleted. If you unsubscribe, we keep your email only so that we never email you by mistake, and we delete it if you ask. Confirmed emails are kept until Kupeed opens, and you can ask us to delete yours at any time.
+
+To stop bots and repeated sign-ups we use Cloudflare's Turnstile check on the form, and we keep a one-way scrambled version (a hash) of your connection address for up to a day. We do not keep the address itself.
+
 ## 3. Why we use it
 
 - To run the service: showing you a few people a day, matching you, and delivering chats.
@@ -46,7 +59,7 @@ Your ID photo is used only to check you are a student, and is deleted a few days
 
 ## 6. Who we share data with
 
-We do not sell your data or share it for advertising. We use service providers to host Kupeed and keep its database and files (Supabase and Vercel), to send emails, and to deliver notifications through your browser's push service. They may process data only on our instructions. Some of them may store data on servers outside Nigeria. We may share information with the authorities where the law requires it or to protect someone from serious harm.
+We do not sell your data or share it for advertising. We use service providers to host Kupeed and keep its database and files (Supabase and Vercel), to send emails (Resend), to check our sign-up form for bots (Cloudflare), and to deliver notifications through your browser's push service. They may process data only on our instructions. Some of them may store data on servers outside Nigeria. We may share information with the authorities where the law requires it or to protect someone from serious harm.
 
 ## 7. How long we keep it
 

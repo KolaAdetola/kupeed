@@ -17,7 +17,7 @@ export const REQUIRED_DOCUMENTS: LegalDocument[] = ['terms', 'privacy', 'guideli
  */
 export const LEGAL_VERSIONS: Record<ConsentDocument, string> = {
   terms: '1.0',
-  privacy: '1.1',
+  privacy: '1.2',
   guidelines: '1.0',
   id_processing: '1.0',
   marketing: '1.0',
@@ -26,7 +26,7 @@ export const LEGAL_VERSIONS: Record<ConsentDocument, string> = {
 /** "Last updated" date of each public document (YYYY-MM-DD). */
 export const LEGAL_UPDATED: Record<LegalDocument, string> = {
   terms: '2026-11-07',
-  privacy: '2026-11-07',
+  privacy: '2026-11-08',
   guidelines: '2026-11-07',
 };
 
