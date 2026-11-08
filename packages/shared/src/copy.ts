@@ -2,7 +2,8 @@
  * Microcopy in one place, so the voice stays consistent and is easy to tweak.
  * Playful everywhere, calm and clear the moment safety is involved.
  */
-export const APP_NAME = 'Kupeed';
+import { APP_NAME } from './brand';
+export { APP_NAME };
 
 export const copy = {
   welcome: {
