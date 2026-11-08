@@ -8,7 +8,8 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "db:types": "supabase gen types typescript --linked --schema public > packages/shared/src/database.types.ts"
+    "db:types": "supabase gen types typescript --linked --schema public > packages/shared/src/database.types.ts",
+    "dev:web": "turbo run dev --filter=web"
   },
   "devDependencies": {
     "turbo": "^2.11.10"

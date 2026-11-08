@@ -1,0 +1,54 @@
+@import "tailwindcss";
+@import "@campus/shared/theme.css";
+
+/* The landing page is light only: it's a first impression, and one look is easier to keep sharp. */
+:root {
+  color-scheme: light;
+}
+
+html {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  min-height: 100dvh;
+  overflow-x: clip;
+}
+
+/* A section that an anchor link jumps to sits just below the sticky header. */
+[id] {
+  scroll-margin-top: 5.5rem;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-indigo);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+/* FAQ: native <details>. The plus turns into a minus when open (transform only). */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details[open] .faq-plus {
+  transform: rotate(45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
