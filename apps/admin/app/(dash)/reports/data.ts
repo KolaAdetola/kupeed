@@ -14,7 +14,6 @@ export type ReportRow = {
   source: "profile" | "chat";
   severity: Severity;
   status: ReportStatus;
-  details: string | null;
   include_chat: boolean;
   also_block: boolean;
   assigned_to: string | null;
@@ -58,9 +57,14 @@ export type AuditEntry = {
   created_at: string;
 };
 
-export type ReportDetail = {
+/** The locked part of a report. Only get_report_evidence() can open it, and every opening is written to the audit log. */
+export type ReportEvidence = {
+  details: string | null;
   messages: EvidenceMessage[];
   profile: EvidenceProfile | null;
+};
+
+export type ReportDetail = {
   attachments: string[];
   audit: AuditEntry[];
   priorActions: AuditEntry[];
@@ -72,7 +76,7 @@ const OPEN: ReportStatus[] = ["open", "in_review"];
 const CLOSED: ReportStatus[] = ["resolved", "dismissed"];
 
 const REPORT_COLUMNS = `
-  id, ref, reporter_id, reported_id, source, severity, status, details, include_chat, also_block,
+  id, ref, reporter_id, reported_id, source, severity, status, include_chat, also_block,
   assigned_to, first_response_at, resolved_at, resolution, created_at,
   category:report_categories(label, slug, page_on_call),
   reporter:profiles!reporter_id(first_name),
@@ -99,10 +103,22 @@ export async function loadReports(sb: Client, tab: ReportTab): Promise<ReportRow
   return (data ?? []) as unknown as ReportRow[];
 }
 
+/** Opens the locked evidence. Writes a "Viewed evidence" line to the audit log, so call it once per opening. */
+export async function loadReportEvidence(sb: Client, reportId: string): Promise<ReportEvidence> {
+  const { data, error } = await sb.rpc("get_report_evidence", { p_report: reportId });
+  fail(error);
+  const e = (data ?? {}) as { details?: string | null; messages?: EvidenceMessage[]; reported_profile?: EvidenceProfile };
+  const profile = e.reported_profile ?? null;
+  return {
+    details: e.details ?? null,
+    messages: e.messages ?? [],
+    profile: profile && Object.keys(profile).length > 0 ? profile : null,
+  };
+}
+
 export async function loadReportDetail(sb: Client, r: ReportRow): Promise<ReportDetail> {
   const reported = r.reported_id;
-  const [evidence, attachments, audit, prior, others, account] = await Promise.all([
-    sb.from("report_evidence").select("messages, reported_profile").eq("report_id", r.id).maybeSingle(),
+  const [attachments, audit, prior, others, account] = await Promise.all([
     sb.from("report_attachments").select("storage_path").eq("report_id", r.id),
     sb
       .from("moderation_actions")
@@ -125,12 +141,9 @@ export async function loadReportDetail(sb: Client, r: ReportRow): Promise<Report
       ? sb.from("profiles").select("account_status, suspended_until").eq("id", reported).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
-  for (const x of [evidence, attachments, audit, prior, others, account]) fail(x.error);
+  for (const x of [attachments, audit, prior, others, account]) fail(x.error);
 
-  const profile = (evidence.data?.reported_profile ?? null) as EvidenceProfile | null;
   return {
-    messages: (evidence.data?.messages ?? []) as EvidenceMessage[],
-    profile: profile && Object.keys(profile).length > 0 ? profile : null,
     attachments: ((attachments.data ?? []) as { storage_path: string }[]).map((a) => a.storage_path),
     audit: (audit.data ?? []) as AuditEntry[],
     priorActions: (prior.data ?? []) as AuditEntry[],

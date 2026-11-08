@@ -18,7 +18,8 @@ from (values
   ('couples',            to_regclass('public.couples') is not null,                                             '20261120000001_couples.sql'),
   ('launch hardening',   not has_function_privilege('anon', 'public.admin_reach()', 'execute'),                 '20261121000000_launch_hardening.sql'),
   ('ID cleanup fix',     exists (select 1 from pg_constraint where conname = 'verification_requests_id_image_present'), '20261121000001_fix_id_image_cleanup.sql'),
-  ('waitlist',           to_regclass('public.waitlist') is not null,                                            '20261122000000_waitlist.sql')
+  ('waitlist',           to_regclass('public.waitlist') is not null,                                            '20261122000000_waitlist.sql'),
+  ('data protection',    to_regprocedure('public.get_report_evidence(uuid)') is not null,                       '20261123000000_data_protection.sql (run supabase/setup_vault_keys.sql first)')
 ) as t(check_name, ok, fix);
 
 -- 2. Are the scheduled jobs set up? You should see all 11 rows, each with active = true. A missing one means that job isn't scheduled:
@@ -62,3 +63,8 @@ select id, public, file_size_limit from storage.buckets order by id;
 
 -- 9. Real people already in the database (so you know whether test accounts are mixed in with real ones).
 select verification_status, count(*) from public.profiles group by verification_status order by 1;
+
+-- 10. Are the two Vault keys in place? (Names and a yes/no only: this never shows a key.)
+--     Both rows should say true. If one is missing, run supabase/setup_vault_keys.sql.
+select k.name, exists (select 1 from vault.secrets s where s.name = k.name) as in_vault
+from (values ('email_hash_key'), ('moderation_key')) as k(name);

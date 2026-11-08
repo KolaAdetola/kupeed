@@ -10,7 +10,7 @@ import { Select } from "@/components/ui/input";
 import { useStaff } from "@/components/staff-gate";
 import { DecidePanel } from "./decide-panel";
 import { ChatEvidence, ProfileSnapshot, Screenshots } from "./evidence";
-import { formatDate, loadReportDetail, loadStaffList, type AuditEntry, type ReportDetail, type ReportRow } from "./data";
+import { formatDate, loadReportDetail, loadReportEvidence, loadStaffList, type AuditEntry, type ReportDetail, type ReportEvidence, type ReportRow } from "./data";
 
 const c = adminCopy.reports;
 const d = c.detail;
@@ -46,15 +46,33 @@ function Audit({ entries, empty }: { entries: AuditEntry[]; empty: string }) {
 export function ReportDetailPanel({ report, onChanged }: { report: ReportRow; onChanged: (message?: string) => void }) {
   const staff = useStaff();
   const [detail, setDetail] = useState<ReportDetail | null>(null);
+  const [evidence, setEvidence] = useState<ReportEvidence | null>(null);
   const [team, setTeam] = useState<{ user_id: string; display_name: string }[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Opening a report opens its locked evidence once, and that is written to the audit log. Keyed on the id, so
+  // a refresh of the queue (after an assignment, say) doesn't count as opening it again.
+  const canOpenEvidence = staff.role !== "verifier";
+  useEffect(() => {
+    if (!canOpenEvidence) return;
+    let alive = true;
+    setEvidence(null); // eslint-disable-line react-hooks/set-state-in-effect -- a new report starts empty
+    loadReportEvidence(getSupabase(), report.id).then(
+      (e) => alive && setEvidence(e),
+      (e: Error) => alive && setError(e.message),
+    );
+    return () => {
+      alive = false;
+    };
+  }, [report.id, canOpenEvidence]);
+
+  // The rest is reloaded when the report changes, and again once the evidence is open so the audit trail shows it.
   useEffect(() => {
     const sb = getSupabase();
     loadReportDetail(sb, report).then(setDetail).catch((e: Error) => setError(e.message));
     loadStaffList(sb).then(setTeam).catch(() => setTeam([]));
-  }, [report]);
+  }, [report, evidence]);
 
   const closed = report.status === "resolved" || report.status === "dismissed";
 
@@ -144,7 +162,7 @@ export function ReportDetailPanel({ report, onChanged }: { report: ReportRow; on
 
         <section className="flex flex-col gap-2">
           <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{d.details}</h3>
-          <p className="whitespace-pre-wrap">{report.details ?? <span className="text-muted">{d.noDetails}</span>}</p>
+          <p className="whitespace-pre-wrap">{!canOpenEvidence ? <span className="text-muted">{d.evidenceRoles}</span> : evidence ? (evidence.details ?? <span className="text-muted">{d.noDetails}</span>) : <span className="text-muted">{d.openingEvidence}</span>}</p>
           {report.also_block && <p className="text-sm text-muted">{d.alsoBlocked}</p>}
         </section>
 
@@ -153,10 +171,12 @@ export function ReportDetailPanel({ report, onChanged }: { report: ReportRow; on
             <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{d.evidence}</h3>
             <p className="text-sm text-muted">{d.evidenceNote}</p>
           </div>
-          {detail ? (
+          {!canOpenEvidence ? (
+            <p className="text-sm text-muted">{d.evidenceRoles}</p>
+          ) : detail && evidence ? (
             <>
-              <ChatEvidence report={report} messages={detail.messages} />
-              {detail.profile && <ProfileSnapshot profile={detail.profile} />}
+              <ChatEvidence report={report} messages={evidence.messages} />
+              {evidence.profile && <ProfileSnapshot profile={evidence.profile} />}
               <Screenshots paths={detail.attachments} />
             </>
           ) : (

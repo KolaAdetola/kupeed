@@ -105,3 +105,65 @@ Setup (details in `supabase/functions/waitlist/.env.example`):
 3. Create a **Resend** account, verify your sending domain (SPF and DKIM), and make an API key.
 4. Deploy the `waitlist` function (Dashboard → Edge Functions) with **Verify JWT off**, and set its secrets: `TURNSTILE_SECRET`, `RESEND_API_KEY`, `WAITLIST_FROM`, `SITE_URL`, `WAITLIST_HASH_SALT`.
 5. Set the `apps/web` environment variables above in Vercel, and redeploy after changing any of them (they are baked in at build time).
+
+## Security checklist
+
+Do these before real students sign up. The ticks are yours to give; none of them can be done from the code.
+
+**Accounts**
+- [ ] Two-factor login on **Supabase**, **Vercel** and **GitHub** (an authenticator app, not SMS), for everyone with access. Also on **Cloudflare** and **Resend**.
+- [ ] Every admin and safety lead on Kupeed's own admin dashboard uses two-factor login too.
+- [ ] Nobody shares a login. Remove people's access the day they stop working on Kupeed.
+
+**Keys and secrets**
+- [ ] The Supabase **service_role** key lives only inside Edge Functions (Supabase injects it there for you). It is never in Vercel, never in a `NEXT_PUBLIC_` variable, never in the repository and never in chat. The apps use only the publishable key.
+- [ ] The two Vault keys exist: run `supabase/setup_vault_keys.sql` once, before `20261123000000_data_protection.sql`, and check with `supabase/launch_check.sql` (query 10). Nobody, including you, needs to see them.
+- [ ] Other secrets (VAPID private key, `WEBHOOK_SECRET`, Turnstile secret, Resend key, `WAITLIST_HASH_SALT`) are only in Supabase secrets or Vercel's environment settings.
+
+**Backups**
+- [ ] **Point-in-time recovery** is on (Supabase → Project Settings → Add-ons → Point in Time Recovery; it is a paid add-on and needs the Pro plan). Do a test restore into a scratch project once, so you know it works before you need it.
+
+**What the two Vault keys protect, and what they don't**
+
+`email_hash_key` scrambles emails where we only compare them (the ban list, "hide this email"). `moderation_key` locks report details, frozen chats, frozen profiles, a couple's frozen notes and captions, and verification reviewer notes. If someone gets a copy of the database or a backup, they get unreadable data. The keys live in the same database, so anyone who can already run SQL as the database owner could still read them. That is why the dashboard role list matters, and why every opening of a report's evidence is written to the audit log (`get_report_evidence`).
+
+### Rotating the keys
+
+Rotate on a schedule you can keep (once a year is plenty), and **straight away** if you think a key or a database backup has leaked, or when someone with SQL access leaves.
+
+**`moderation_key`** (clean, nothing is lost). Run this in the SQL editor as ONE script. It makes a new key, re-encrypts everything with it, then swaps it in. If anything fails, nothing changes:
+
+```sql
+do $$
+declare
+  v_old text := public.data_key('moderation_key');
+  v_new text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  update public.reports
+     set details_enc = extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(details_enc, v_old), v_new, 'cipher-algo=aes256')
+   where details_enc is not null;
+  update public.report_evidence set
+    messages_enc         = case when messages_enc is null then null
+      else extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(messages_enc, v_old), v_new, 'cipher-algo=aes256') end,
+    reported_profile_enc = case when reported_profile_enc is null then null
+      else extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(reported_profile_enc, v_old), v_new, 'cipher-algo=aes256') end,
+    couple_enc           = case when couple_enc is null then null
+      else extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(couple_enc, v_old), v_new, 'cipher-algo=aes256') end;
+  update public.verification_requests
+     set reviewer_note_enc = extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(reviewer_note_enc, v_old), v_new, 'cipher-algo=aes256')
+   where reviewer_note_enc is not null;
+  perform vault.update_secret((select id from vault.secrets where name = 'moderation_key'), v_new);
+end $$;
+```
+
+Then open a report in the admin dashboard and confirm its evidence still shows. Never delete and re-create the Vault secret by hand: everything already locked would become unreadable.
+
+**`email_hash_key`** (a hash can't be turned back into an email, so rotating has a cost). After a new key, the ban list and "hide this email" entries made with the old key stop matching. Only the ones whose account still exists can be rebuilt. People you banned whose accounts were deleted, and hide-by-email entries for people who haven't joined, are lost. So rotate it only when you must. To do it, update the secret:
+
+```sql
+select vault.update_secret((select id from vault.secrets where name = 'email_hash_key'), encode(extensions.gen_random_bytes(32), 'hex'));
+```
+
+then rebuild what can be rebuilt using section 3 ("Re-key what already exists") of `supabase/migrations/20261123000000_data_protection.sql` as a model.
+
+**The other keys:** if the service_role or publishable key leaks, roll it in Supabase → Project Settings → API, then redeploy every Edge Function and Vercel project. Rotate the Turnstile secret and the Resend key in their own dashboards and update the Supabase secrets.

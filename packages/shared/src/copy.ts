@@ -1070,6 +1070,8 @@ export const adminCopy = {
       reason: 'Reason',
       details: 'What they wrote',
       noDetails: 'The reporter didn’t add any details.',
+      openingEvidence: 'Opening the evidence…',
+      evidenceRoles: 'Report details and evidence are for moderators, safety leads and admins. Opening them is recorded in the audit trail.',
       alsoBlocked: 'The reporter also blocked this person.',
       assignedTo: 'Assigned to',
       unassigned: 'Nobody yet',
