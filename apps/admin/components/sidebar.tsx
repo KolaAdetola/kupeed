@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BadgeCheck, BarChart3, Flag, LayoutGrid, LogOut, Settings, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, Flag, LayoutGrid, LogOut, Mail, Settings, Users } from "lucide-react";
 import { APP_NAME } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,8 @@ const NAV = [
   { href: "/reports", label: "Reports", icon: Flag },
   { href: "/users", label: "Users", icon: Users },
   { href: "/insights", label: "Safety insights", icon: BarChart3 },
+  // The waitlist holds email addresses, so only admins see it in the menu (and the database only answers admins).
+  { href: "/waitlist", label: "Waitlist", icon: Mail, adminOnly: true },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -30,7 +32,7 @@ function SidebarNav({ path, name, role }: { path: string; name?: string; role?: 
         <span className="rounded-md bg-indigo-soft px-1.5 py-0.5 text-[11px] font-bold">Admin</span>
       </div>
       <nav aria-label="Admin" className="flex flex-col gap-1">
-        {NAV.map(({ href, label, icon: Icon }) => {
+        {NAV.filter((item) => !item.adminOnly || role === "admin").map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? path === "/" : path.startsWith(href);
           return (
             <Link

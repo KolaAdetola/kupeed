@@ -13,6 +13,7 @@ export * from './meetup';
 export * from './campus';
 export * from './games';
 export * from './couples';
+export * from './waitlist-admin';
 export * from './safety';
 export * from './push';
 export * from './auth';
