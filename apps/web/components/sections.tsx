@@ -32,7 +32,7 @@ export function Hero() {
         </p>
         <h1 className="font-display text-[44px] leading-[1.05] font-bold tracking-tight text-indigo sm:text-6xl lg:text-7xl">{h.title}</h1>
         <p className="max-w-lg text-lg leading-relaxed text-muted">{h.body}</p>
-        <div id="waitlist" className="max-w-md">
+        <div id="waitlist" className="max-w-lg">
           <WaitlistForm />
         </div>
       </div>
@@ -188,7 +188,7 @@ export function MoreThanMatches() {
 export function Faq() {
   const f = landing.faq;
   return (
-    <section id="faq" className="bg-sunk">
+    <section id="faq" className="bg-sand">
       <div className={`${wrap} py-16 sm:py-20`}>
         <div className="mx-auto max-w-2xl">
           <p className={eyebrow}>{f.eyebrow}</p>

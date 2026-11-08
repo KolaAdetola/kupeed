@@ -30,7 +30,7 @@ export function WaitlistForm() {
         noValidate
         className="flex flex-col gap-4 rounded-3xl bg-card p-5 shadow-lifted sm:p-6"
       >
-        <div className="grid gap-4 sm:grid-cols-[1.4fr_1fr]">
+        <div className="grid gap-4 sm:grid-cols-[1fr_11.5rem]">
           <div className="flex flex-col gap-1.5">
             <label htmlFor="wl-email" className="text-xs font-bold text-indigo">
               {f.email}
