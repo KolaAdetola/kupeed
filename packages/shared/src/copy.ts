@@ -241,6 +241,8 @@ export const copy = {
     loading: 'Loading chat',
     loadFailed: 'We couldn’t load this chat. Check your connection and try again.',
     retry: 'Try again',
+    // The quiet line under the chat header, linking to the short explainer (/chat-privacy).
+    privacy: { note: 'Chats are encrypted and private', more: 'How chats are protected' },
     ended: {
       title: 'This conversation has ended',
       body: 'You can’t send messages here any more.',
@@ -938,6 +940,22 @@ export const copy = {
       note: 'Shares a picture with your first name only. It never links to your profile.',
     },
   },
+  // /chat-privacy: what "encrypted and private" means. Calm and plain; the first paragraph is the promise, the second
+  // says exactly what kind of encryption it is, the third says what a report shares.
+  chatPrivacy: {
+    title: 'Your chats are private',
+    promise: 'Your chats are encrypted and private. Nobody at Kupeed reads them. If you report someone, the recent messages in that chat are shared with our safety team so we can help you.',
+    how: {
+      title: 'How they’re protected',
+      body: 'Chats are encrypted when we store them, and while they travel to your phone. They aren’t end-to-end encrypted: our servers unlock a message to show it to you and the person you’re chatting with. We built Kupeed so that no screen our team uses shows chat text.',
+    },
+    report: {
+      title: 'If you report someone',
+      body: 'The most recent messages in that chat (up to 100) are copied into your report and locked, so our safety team can understand what happened. Only the people who handle reports can open them, and every time one of them does, it’s recorded.',
+    },
+    more: 'Read the full Privacy Policy',
+    back: 'Back to Kupeed',
+  },
   legal: {
     docs: {
       terms: { title: 'Terms of Service', short: 'Terms' },
@@ -982,6 +1000,7 @@ export const copy = {
         '1.0': 'First version.',
         '1.1': 'Now explains meetup plans and the trusted-friend link, Couples mode, games and campus events, who we use to run Kupeed, and how long Couples mode memories are kept.',
         '1.2': 'Now explains the waitlist on our website: what we collect, how long we keep it, and how to unsubscribe.',
+        '1.3': 'Now explains that chats are encrypted when we store them, what that does and doesn’t mean, and what is shared when you report someone.',
       },
       guidelines: { '1.0': 'First version.' },
     } as Record<string, Record<string, string>>,

@@ -1,6 +1,6 @@
 ## The short version
 
-We collect only what Kupeed needs to work and to keep students safe. We do not sell your data. Your birth date and school email are never shown to other students. Student ID photos are deleted after review. Moderators cannot read your chats.
+We collect only what Kupeed needs to work and to keep students safe. We do not sell your data. Your birth date and school email are never shown to other students. Student ID photos are deleted after review. Your chats are encrypted, and moderators cannot read them.
 
 ## 1. Who we are
 
@@ -11,7 +11,7 @@ We collect only what Kupeed needs to work and to keep students safe. We do not s
 - **Account:** your email address and a password (stored securely, never in readable form).
 - **Profile:** first name, birth date, gender and who you want to see, course, year, optional hall, photos, prompts and stickers, and what you are looking for.
 - **Verification:** your school email or a photo of your student ID, and the result of the check.
-- **Using Kupeed:** who you said Interested or Pass to, your matches, your messages, and when you were last active.
+- **Using Kupeed:** who you said Interested or Pass to, your matches, your messages (stored encrypted), and when you were last active.
 - **Safety:** blocks, hides and reports, and the messages saved with a report.
 - **Meetup plans:** the place and time you plan with a match, whether you accepted, and when you checked in that you were safe.
 - **Games:** your answers and moves in games you play in a chat.
@@ -50,6 +50,7 @@ To stop bots and repeated sign-ups we use Cloudflare's Turnstile check on the fo
 - **Couples mode** notes, memories and dates are visible only to you and your partner. If either of you reports the other, they can be saved with the report so our team can review them.
 - **Events and votes:** other students and our team see only totals, never who RSVP'd or how anyone voted. Answers to the question of the day appear only as percentages.
 - **Games:** your hidden answers stay hidden until both of you have finished. The games you play appear in your chat, so they can be reported like any message.
+- **Your chats** are encrypted when we store them and while they travel. They are not end-to-end encrypted: our servers unlock a message to show it to you and the person you are chatting with, and no screen our team uses shows chat text. If you report someone, the most recent messages in that chat (up to 100) are copied into the report and locked, so our safety team can review them. Only the people who handle reports can open them, and each time one of them does, it is recorded. [How chats are protected](/chat-privacy)
 - **Moderators** see reports and the evidence saved with them. They cannot browse anyone's chats.
 - **Verification reviewers** see your student ID photo only while reviewing it.
 

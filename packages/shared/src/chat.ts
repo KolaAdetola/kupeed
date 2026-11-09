@@ -2,10 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
 
 /**
- * Chat data for the two people in a match. Direct reads and writes on the
- * student's own conversation: row-level security only lets members of an active
- * match see or send messages. Everything about *other people* still goes through
- * the RPCs in rpc.ts.
+ * Chat data for the two people in a match. Message text is encrypted in the database, so there is no direct
+ * read or write of it: sending and reading go through send_message, get_messages, get_message and
+ * get_messages_by_ids, which check that you are in the match and decrypt only for you. Reactions are still
+ * plain rows under row-level security. Everything about *other people* goes through the RPCs in rpc.ts.
  */
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,68 +80,57 @@ function fail(error: { message: string; code?: string; hint?: string | null } | 
   if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
 }
 
-const MESSAGE_COLUMNS = 'id, match_id, sender_id, kind, body, sticker, starter_id, reply_to, plan_id, game_session_id, couple_id, created_at, read_at';
+async function callRpc<T>(sb: Client, fn: string, args: Record<string, unknown>): Promise<T> {
+  const { data, error } = await sb.rpc(fn, args);
+  fail(error);
+  return data as T;
+}
 
 /** Newest page first from the database, returned oldest-to-newest so it can be rendered as-is. */
 export async function loadMessages(sb: Client, matchId: string, before?: string): Promise<ChatMessage[]> {
-  let q = sb
-    .from('messages')
-    .select(MESSAGE_COLUMNS)
-    .eq('match_id', matchId)
-    .order('created_at', { ascending: false })
-    .limit(CHAT_PAGE_SIZE);
-  if (before) q = q.lt('created_at', before);
-  const { data, error } = await q;
-  fail(error);
-  return ((data ?? []) as ChatMessage[]).reverse();
+  const data = await callRpc<ChatMessage[] | null>(sb, 'get_messages', {
+    p_match: matchId,
+    p_before: before ?? null,
+    p_limit: CHAT_PAGE_SIZE,
+  });
+  return data ?? [];
 }
 
-async function insertMessage(
+/** One message by id. A Realtime event only says "something arrived"; this is how the text is fetched. */
+export async function loadMessage(sb: Client, id: string): Promise<ChatMessage> {
+  return callRpc<ChatMessage>(sb, 'get_message', { p_id: id });
+}
+
+function send(
   sb: Client,
-  row: {
-    match_id: string;
-    sender_id: string;
-    kind: MessageKind;
-    body?: string;
-    sticker?: string;
-    starter_id?: number;
-    reply_to?: string | null;
-  },
+  matchId: string,
+  row: { kind: MessageKind; body?: string; sticker?: string; starter_id?: number; reply_to?: string | null },
 ): Promise<ChatMessage> {
-  const { data, error } = await sb.from('messages').insert(row).select(MESSAGE_COLUMNS).single();
-  fail(error);
-  return data as ChatMessage;
+  return callRpc<ChatMessage>(sb, 'send_message', {
+    p_match: matchId,
+    p_kind: row.kind,
+    p_body: row.body ?? null,
+    p_sticker: row.sticker ?? null,
+    p_starter_id: row.starter_id ?? null,
+    p_reply_to: row.reply_to ?? null,
+  });
 }
 
 /** `replyTo` is the id of the message being answered. The database checks it's in the same conversation. */
-export const sendText = (sb: Client, matchId: string, senderId: string, body: string, replyTo?: string | null) =>
-  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'text', body: body.trim(), reply_to: replyTo ?? null });
+export const sendText = (sb: Client, matchId: string, body: string, replyTo?: string | null) =>
+  send(sb, matchId, { kind: 'text', body: body.trim(), reply_to: replyTo ?? null });
 
-export const sendSticker = (sb: Client, matchId: string, senderId: string, sticker: string, replyTo?: string | null) =>
-  insertMessage(sb, { match_id: matchId, sender_id: senderId, kind: 'sticker', sticker, reply_to: replyTo ?? null });
+export const sendSticker = (sb: Client, matchId: string, sticker: string, replyTo?: string | null) =>
+  send(sb, matchId, { kind: 'sticker', sticker, reply_to: replyTo ?? null });
 
-export const sendStarter = (
-  sb: Client,
-  matchId: string,
-  senderId: string,
-  starter: ConversationStarter,
-  replyTo?: string | null,
-) =>
-  insertMessage(sb, {
-    match_id: matchId,
-    sender_id: senderId,
-    kind: 'starter',
-    body: starter.text,
-    starter_id: starter.id,
-    reply_to: replyTo ?? null,
-  });
+/** The wording of a starter comes from the database's list, by id. */
+export const sendStarter = (sb: Client, matchId: string, starter: ConversationStarter, replyTo?: string | null) =>
+  send(sb, matchId, { kind: 'starter', starter_id: starter.id, reply_to: replyTo ?? null });
 
 /** Fetches specific messages, for quotes that point at something older than the loaded page. */
 export async function loadMessagesByIds(sb: Client, matchId: string, ids: string[]): Promise<ChatMessage[]> {
   if (ids.length === 0) return [];
-  const { data, error } = await sb.from('messages').select(MESSAGE_COLUMNS).eq('match_id', matchId).in('id', ids);
-  fail(error);
-  return (data ?? []) as ChatMessage[];
+  return (await callRpc<ChatMessage[] | null>(sb, 'get_messages_by_ids', { p_match: matchId, p_ids: ids })) ?? [];
 }
 
 export async function loadStarters(sb: Client): Promise<ConversationStarter[]> {

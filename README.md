@@ -117,15 +117,15 @@ Do these before real students sign up. The ticks are yours to give; none of them
 
 **Keys and secrets**
 - [ ] The Supabase **service_role** key lives only inside Edge Functions (Supabase injects it there for you). It is never in Vercel, never in a `NEXT_PUBLIC_` variable, never in the repository and never in chat. The apps use only the publishable key.
-- [ ] The two Vault keys exist: run `supabase/setup_vault_keys.sql` once, before `20261123000000_data_protection.sql`, and check with `supabase/launch_check.sql` (query 10). Nobody, including you, needs to see them.
+- [ ] The three Vault keys exist (`email_hash_key`, `moderation_key`, `messages_key`): run `supabase/setup_vault_keys.sql` once, before `20261123000000_data_protection.sql` and `20261124000000_encrypted_messages.sql` (running it again later only adds a missing key), and check with `supabase/launch_check.sql` (query 10). Nobody, including you, needs to see them.
 - [ ] Other secrets (VAPID private key, `WEBHOOK_SECRET`, Turnstile secret, Resend key, `WAITLIST_HASH_SALT`) are only in Supabase secrets or Vercel's environment settings.
 
 **Backups**
 - [ ] **Point-in-time recovery** is on (Supabase → Project Settings → Add-ons → Point in Time Recovery; it is a paid add-on and needs the Pro plan). Do a test restore into a scratch project once, so you know it works before you need it.
 
-**What the two Vault keys protect, and what they don't**
+**What the Vault keys protect, and what they don't**
 
-`email_hash_key` scrambles emails where we only compare them (the ban list, "hide this email"). `moderation_key` locks report details, frozen chats, frozen profiles, a couple's frozen notes and captions, and verification reviewer notes. If someone gets a copy of the database or a backup, they get unreadable data. The keys live in the same database, so anyone who can already run SQL as the database owner could still read them. That is why the dashboard role list matters, and why every opening of a report's evidence is written to the audit log (`get_report_evidence`).
+`email_hash_key` scrambles emails where we only compare them (the ban list, "hide this email"). `moderation_key` locks report details, frozen chats, frozen profiles, a couple's frozen notes and captions, and verification reviewer notes. `messages_key` locks the words of every chat message. Chats are encrypted at rest, not end to end: the server decrypts a message to show it to the two people in the chat, and no staff screen shows chat text. If someone gets a copy of the database or a backup, they get unreadable data. The keys live in the same database, so anyone who can already run SQL as the database owner could still read them. That is why the dashboard role list matters, and why every opening of a report's evidence is written to the audit log (`get_report_evidence`).
 
 ### Rotating the keys
 
@@ -157,6 +157,23 @@ end $$;
 ```
 
 Then open a report in the admin dashboard and confirm its evidence still shows. Never delete and re-create the Vault secret by hand: everything already locked would become unreadable.
+
+**`messages_key`** (clean, nothing is lost, but it touches every message, so do it when the app is quiet). Run it as ONE script. It makes a new key, re-encrypts every message with it, then swaps it in. If anything fails, nothing changes. For a very large table, run it overnight:
+
+```sql
+do $$
+declare
+  v_old text := public.data_key('messages_key');
+  v_new text := encode(extensions.gen_random_bytes(32), 'hex');
+begin
+  update public.messages
+     set body_enc = extensions.pgp_sym_encrypt(extensions.pgp_sym_decrypt(body_enc, v_old), v_new, 'cipher-algo=aes256')
+   where body_enc is not null;
+  perform vault.update_secret((select id from vault.secrets where name = 'messages_key'), v_new);
+end $$;
+```
+
+Then open a chat in the student app and confirm the messages still show. As with the other keys, never delete and re-create the secret by hand.
 
 **`email_hash_key`** (a hash can't be turned back into an email, so rotating has a cost). After a new key, the ban list and "hide this email" entries made with the old key stop matching. Only the ones whose account still exists can be rebuilt. People you banned whose accounts were deleted, and hide-by-email entries for people who haven't joined, are lost. So rotate it only when you must. To do it, update the secret:
 

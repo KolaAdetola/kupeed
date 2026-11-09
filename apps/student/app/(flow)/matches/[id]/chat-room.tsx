@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, CalendarHeart, MessageCircle, Shield } from "lucide-react";
+import { ArrowLeft, BadgeCheck, CalendarHeart, Lock, MessageCircle, Shield } from "lucide-react";
 import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
@@ -286,6 +286,16 @@ export function ChatRoom({ matchId }: { matchId: string }) {
     <div className="fixed inset-0 z-30 flex flex-col bg-surface">
       <div className={cx("mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col")}>
         {header}
+        {chat.status === "ready" && (
+          <Link
+            href="/chat-privacy"
+            aria-label={`${c.privacy.note}. ${c.privacy.more}`}
+            className="mx-4 flex min-h-11 items-center justify-center gap-1.5 text-xs text-muted"
+          >
+            <Lock aria-hidden className="size-3.5 shrink-0" />
+            {c.privacy.note}
+          </Link>
+        )}
         {body}
       </div>
       {playing && match && (

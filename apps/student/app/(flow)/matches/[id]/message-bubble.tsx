@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { motion } from "motion/react";
 import { Reply } from "lucide-react";
-import { REACTIONS, copy, findSticker, type ChatMessage, type ChatReaction } from "@campus/shared";
+import { PRIVATE_TEXT_CLASS, REACTIONS, copy, findSticker, type ChatMessage, type ChatReaction } from "@campus/shared";
 import { usePose } from "@/lib/motion";
 import { cx } from "@/components/ui";
 import { QuoteChip } from "./quote";
@@ -223,7 +223,7 @@ export function MessageBubble({
               <span className="sr-only">{c.stickerLabel(sticker?.label ?? message.sticker ?? "")}</span>
             </>
           ) : (
-            message.body
+            <span className={PRIVATE_TEXT_CLASS}>{message.body}</span>
           )}
           <span className="sr-only">. {c.reactions.react}</span>
         </button>

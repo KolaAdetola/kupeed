@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Dices, Send, Smile, X } from "lucide-react";
-import { MESSAGE_MAX_LENGTH, STICKERS, copy, loadStarters, type ConversationStarter } from "@campus/shared";
+import { MESSAGE_MAX_LENGTH, PRIVATE_TEXT_CLASS, STICKERS, copy, loadStarters, type ConversationStarter } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ErrorNote, cx } from "@/components/ui";
 import type { SendProblem } from "./use-chat";
@@ -192,7 +192,7 @@ export function Composer({
               // Enter sends, Shift+Enter adds a new line.
               if (e.key === "Enter" && !e.shiftKey) submit(e);
             }}
-            className="max-h-32 min-h-12 w-full resize-none rounded-3xl border-2 border-line bg-card px-4 py-3 text-base outline-none focus:border-indigo focus:ring-4 focus:ring-coral-tint dark:focus:border-muted"
+            className={cx(PRIVATE_TEXT_CLASS, "max-h-32 min-h-12 w-full resize-none rounded-3xl border-2 border-line bg-card px-4 py-3 text-base outline-none focus:border-indigo focus:ring-4 focus:ring-coral-tint dark:focus:border-muted")}
           />
           {left <= 100 && <span className="px-2 pt-1 text-xs text-muted">{c.charsLeft(left)}</span>}
         </div>

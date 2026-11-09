@@ -8,6 +8,7 @@ import {
   getMatchGames,
   getMatchMeetups,
   getMyMatches,
+  loadMessage,
   loadMessages,
   loadMessagesByIds,
   loadReactions,
@@ -161,17 +162,31 @@ export function useChat(matchId: string) {
     const channel = sb
       .channel(`chat:${matchId}`)
       .on("postgres_changes", { event: "INSERT", ...msgFilter }, (p) => {
-        const m = p.new as ChatMessage;
-        setMessages((cur) => merge(cur, [m]));
-        if (m.kind === "meetup") refreshPlans();
-        if (m.kind === "game_invite" || m.kind === "game_result") refreshGames();
-        if (m.sender_id !== meRef.current) {
+        // The event is only a signal: it carries no message text (that is encrypted). The words are fetched
+        // through get_message, which checks we're in the chat. Our own messages are already here from the send.
+        const signal = p.new as Pick<ChatMessage, "id" | "kind" | "sender_id">;
+        if (signal.kind === "meetup") refreshPlans();
+        if (signal.kind === "game_invite" || signal.kind === "game_result") refreshGames();
+        if (signal.sender_id !== meRef.current) {
           setPeerTyping(false); // their message arrived, so they're no longer typing it
-          markSeen();
         }
+        if (knownIds.current.has(signal.id)) return;
+        loadMessage(sb, signal.id)
+          .then((m) => {
+            setMessages((cur) => merge(cur, [m]));
+            if (m.sender_id !== meRef.current) markSeen();
+          })
+          .catch(() => {
+            // Missed it (a blip): fetch the newest page, which is what a reconnect does too.
+            loadMessages(sb, matchId)
+              .then((page) => setMessages((cur) => merge(cur, page)))
+              .catch(() => {});
+          });
       })
       .on("postgres_changes", { event: "UPDATE", ...msgFilter }, (p) => {
-        setMessages((cur) => merge(cur, [p.new as ChatMessage])); // read receipts
+        // A read receipt. Only the read time is taken from the event, so the text already shown is never replaced.
+        const u = p.new as Pick<ChatMessage, "id" | "read_at">;
+        setMessages((cur) => cur.map((x) => (x.id === u.id ? { ...x, read_at: u.read_at ?? x.read_at } : x)));
       })
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, (p) => {
         if ((p.new as { ended_at: string | null }).ended_at) setStatus("ended");
@@ -279,25 +294,24 @@ export function useChat(matchId: string) {
     }
   }, [matchId, messages, loadingMore]);
 
-  async function send(make: (sb: ReturnType<typeof getSupabase>, uid: string) => Promise<ChatMessage>): Promise<SendProblem | null> {
-    const uid = meRef.current;
-    if (!uid) return "failed";
+  async function send(make: (sb: ReturnType<typeof getSupabase>) => Promise<ChatMessage>): Promise<SendProblem | null> {
+    if (!meRef.current) return "failed";
     try {
-      const sent = await make(getSupabase(), uid);
+      const sent = await make(getSupabase());
       setMessages((cur) => merge(cur, [sent]));
       return null;
     } catch (e) {
       // A policy rejection means the match ended or the account can't send right now.
-      if (e instanceof RpcError && (e.code === "42501" || /row-level security/i.test(e.message))) return "ended";
+      if (e instanceof RpcError && (e.code === "42501" || e.code === "P0002" || /row-level security/i.test(e.message))) return "ended";
       return "failed";
     }
   }
 
-  const sendMessage = (body: string, replyTo?: string | null) => send((sb, uid) => sendText(sb, matchId, uid, body, replyTo));
+  const sendMessage = (body: string, replyTo?: string | null) => send((sb) => sendText(sb, matchId, body, replyTo));
   const sendStickerMessage = (slug: string, replyTo?: string | null) =>
-    send((sb, uid) => sendSticker(sb, matchId, uid, slug, replyTo));
+    send((sb) => sendSticker(sb, matchId, slug, replyTo));
   const sendStarterMessage = (starter: ConversationStarter, replyTo?: string | null) =>
-    send((sb, uid) => sendStarter(sb, matchId, uid, starter, replyTo));
+    send((sb) => sendStarter(sb, matchId, starter, replyTo));
 
   /** Tap a reaction to set it, tap it again to take it back. Updates instantly, rolls back if it fails. */
   async function toggleReaction(messageId: string, sticker: string) {
