@@ -75,6 +75,7 @@
         .then(function (r) { return r.json(); })
         .then(function (result) {
           if (result && result.ok) {
+            try { window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); }; window.va("event", { name: "ambassador_applied" }); } catch { /* analytics must never get in the way */ }
             form.hidden = true;
             success.hidden = false;
             success.focus();

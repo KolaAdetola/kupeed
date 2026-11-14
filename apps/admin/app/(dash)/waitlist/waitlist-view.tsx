@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Message } from "../settings/section-ui";
 import { CampaignsPanel } from "./campaigns-panel";
+import { PeoplePanel } from "./people-panel";
 
 const c = adminCopy.waitlist;
 
@@ -143,6 +144,8 @@ export function WaitlistView() {
               </li>
             ))}
           </ul>
+
+          <PeoplePanel stats={stats} />
 
           <Card>
             <CardHeader>

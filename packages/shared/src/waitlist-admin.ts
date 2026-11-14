@@ -63,6 +63,39 @@ export async function adminSendPendingConfirmations(sb: Client): Promise<SendPen
   return { sent: data.sent ?? 0, failed: data.failed ?? 0, remaining: data.remaining ?? 0 };
 }
 
+// ---- The people on the list (needs migration 20261126000003_waitlist_list.sql). Admins only; opening it is audited. ----
+
+export interface WaitlistPerson {
+  id: string;
+  email: string;
+  year_level: string;
+  school: string | null;
+  status: 'confirmed' | 'pending' | 'unsubscribed';
+  created_at: string;
+  confirmed_at: string | null;
+}
+
+export interface WaitlistFilters {
+  status?: 'confirmed' | 'pending' | 'unsubscribed';
+  campusId?: string;
+  year?: string;
+  search?: string;
+}
+
+export const WAITLIST_PAGE_SIZE = 50;
+
+export async function adminWaitlistList(sb: Client, f: WaitlistFilters, offset = 0): Promise<{ total: number; rows: WaitlistPerson[] }> {
+  const { data, error } = await sb.rpc('admin_waitlist_list', {
+    p_status: f.status ?? null,
+    p_campus: f.campusId ?? null,
+    p_year: f.year ?? null,
+    p_search: f.search?.trim() || null,
+    p_offset: offset,
+  });
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+  return { total: data?.total ?? 0, rows: data?.rows ?? [] };
+}
+
 // ---- Customised emails to the waitlist (needs migration 20261126000002_waitlist_campaigns.sql) ----
 
 export interface CampaignAudience {

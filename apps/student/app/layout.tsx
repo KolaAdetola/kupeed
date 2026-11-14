@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import { APP_NAME } from "@campus/shared";
 import { MotionProvider } from "@/components/motion-provider";
+import { PageAnalytics } from "@/components/page-analytics";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import "./globals.css";
 
@@ -42,6 +43,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-surface text-ink">
         <MotionProvider>{children}</MotionProvider>
         <ServiceWorkerRegister />
+        {/* Page views only, counted by screen (see PageAnalytics). */}
+        <PageAnalytics />
       </body>
     </html>
   );

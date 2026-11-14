@@ -33,3 +33,21 @@ export function scrubEvent<T>(value: T, depth = 0): T {
   }
   return out as T;
 }
+
+/**
+ * The address sent to page analytics, with nothing that identifies a person or opens something private. Page views are counted
+ * by screen, not by who or what: ids and tokens in the path (a match, a game, a shared plan at /p/[token], a reset or invite link)
+ * become ":id", and the query string and hash are dropped. Use it as the `beforeSend` hook of Vercel Analytics.
+ */
+export function scrubAnalyticsUrl(url: string): string {
+  try {
+    const u = new URL(url);
+    const path = u.pathname
+      .split('/')
+      .map((seg) => (/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(seg) || /^[A-Za-z0-9_-]{20,}$/.test(seg) || /^\d{5,}$/.test(seg) ? ':id' : seg))
+      .join('/');
+    return `${u.origin}${path}`;
+  } catch {
+    return '';
+  }
+}

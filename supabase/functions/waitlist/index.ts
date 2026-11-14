@@ -306,7 +306,12 @@ Deno.serve(async (req) => {
       }
       if (data?.send === true) {
         const sent = await sendConfirmation(data.email, data.confirm_token, data.unsubscribe_token);
-        if (!sent) return json({ ok: false, error: "unavailable" }, 502);
+        if (!sent) {
+          // The sign-up is saved; only the email failed (for example a bad key or a limit). Don't make the person think they
+          // didn't join: put them back in the admin's "waiting confirmations" queue and tell them we'll email them.
+          await db.from("waitlist").update({ confirm_sent_at: null }).eq("email", data.email);
+          return json({ ok: true, emails: false });
+        }
       }
       // Same answer whether the address is new, already waiting, or already confirmed.
       // emails: false means confirmation emails are paused, so the sign-up was saved without sending one.

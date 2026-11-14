@@ -8,7 +8,8 @@
 //   - script preloads
 //   - the unused JavaScript files in out/_next/static/chunks
 // and keep: CSS, fonts, JSON data scripts (type="application/json" or "application/ld+json") and our own small scripts:
-// /waitlist.js, /ambassador.js and /motion.js (which loads GSAP lazily, after the page has painted).
+// /waitlist.js, /ambassador.js and /motion.js (which loads GSAP lazily, after the page has painted), and Vercel's own
+// analytics script /_vercel/insights/script.js (added only when building on Vercel).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -18,7 +19,7 @@ if (!fs.existsSync(OUT)) {
   process.exit(1);
 }
 
-const KEEP_SCRIPT = /<script\b[^>]*\b(type="application\/(ld\+)?json"|data-intro|src="\/(waitlist|ambassador|motion)\.js")[^>]*>/i;
+const KEEP_SCRIPT = /<script\b[^>]*\b(type="application\/(ld\+)?json"|data-intro|src="\/(waitlist|ambassador|motion)\.js"|src="\/_vercel\/insights\/script\.js")[^>]*>/i;
 let files = 0;
 let removed = 0;
 

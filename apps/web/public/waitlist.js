@@ -14,6 +14,15 @@
   var COPY = copyEl ? JSON.parse(copyEl.textContent || "{}") : {};
   var T = COPY.form || {};
   var EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+  // Counts a finished sign-up in Vercel Web Analytics (a plain event name, nothing about the person). Does nothing elsewhere.
+  function track(name) {
+    try {
+      window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+      window.va("event", { name: name });
+    } catch { /* analytics must never get in the way */ }
+  }
+
   var reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
 
   function post(endpoint, body) {
@@ -298,6 +307,7 @@
     }
 
     function succeed(emailsOff) {
+      track("waitlist_joined");
       if (reduceQuery.matches) return reveal(emailsOff);
       var needed = (window.gsap ? Promise.resolve() : loadScript("/vendor/gsap/gsap.min.js")).then(function () {
         return window.Flip ? null : loadScript("/vendor/gsap/Flip.min.js");

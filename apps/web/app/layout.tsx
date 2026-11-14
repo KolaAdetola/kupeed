@@ -43,6 +43,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script src="/waitlist.js" defer />
         {/* Motion and small behaviours. It loads GSAP lazily, after the page has painted, and not at all with reduced motion. */}
         <script src="/motion.js" defer />
+        {/* Vercel Web Analytics: cookieless page views. Only on Vercel (the file doesn't exist anywhere else), and no framework code. */}
+        {process.env.VERCEL === "1" && <script src="/_vercel/insights/script.js" defer />}
       </body>
     </html>
   );
