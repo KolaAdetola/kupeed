@@ -51,6 +51,8 @@
   /* Brand */
   --color-coral: #ff6b57;
   --color-coral-deep: #c2402d;
+  /* The darkest coral, for SMALL text on the tinted and sand backgrounds (coral-deep is 4.25:1 there; this is above 5.5:1). Same in light and dark. */
+  --color-coral-ink: #a8301f;
   --color-coral-tint: #ffe3dd;
   --color-sunny: #ffc94d;
   --color-sunny-deep: #e0a92e;

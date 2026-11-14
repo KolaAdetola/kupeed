@@ -41,6 +41,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {/* The wording for the script below, then the script: the only JavaScript on the page (a few KB, no framework). */}
         <CopyJson />
         <script src="/waitlist.js" defer />
+        {/* Motion and small behaviours. It loads GSAP lazily, after the page has painted, and not at all with reduced motion. */}
+        <script src="/motion.js" defer />
       </body>
     </html>
   );

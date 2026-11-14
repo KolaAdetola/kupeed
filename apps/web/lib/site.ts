@@ -19,3 +19,6 @@ export const LEGAL = {
   privacy: `${APP_URL}/privacy`,
   guidelines: `${APP_URL}/guidelines`,
 } as const;
+
+/** The support address shown in the footer. Empty hides the link until there is a working inbox for it. */
+export const SUPPORT_EMAIL = process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? "";

@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // GSAP's own minified files, copied in at build time (scripts/copy-gsap.mjs): not our code.
+    "public/vendor/**",
   ]),
 ]);
 

@@ -7,7 +7,8 @@
 //   - every <script> that loads from /_next/ and every inline <script> Next adds for hydration
 //   - script preloads
 //   - the unused JavaScript files in out/_next/static/chunks
-// and keep: CSS, fonts, JSON data scripts (type="application/json") and /waitlist.js.
+// and keep: CSS, fonts, JSON data scripts (type="application/json" or "application/ld+json") and our own small scripts:
+// /waitlist.js, /ambassador.js and /motion.js (which loads GSAP lazily, after the page has painted).
 import fs from "node:fs";
 import path from "node:path";
 
@@ -17,7 +18,7 @@ if (!fs.existsSync(OUT)) {
   process.exit(1);
 }
 
-const KEEP_SCRIPT = /<script\b[^>]*\b(type="application\/(ld\+)?json"|src="\/waitlist\.js")[^>]*>/i;
+const KEEP_SCRIPT = /<script\b[^>]*\b(type="application\/(ld\+)?json"|data-intro|src="\/(waitlist|ambassador|motion)\.js")[^>]*>/i;
 let files = 0;
 let removed = 0;
 

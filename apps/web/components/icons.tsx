@@ -68,3 +68,13 @@ export const TikTokIcon = ({ className = "size-5" }: P) => (
     <path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.3 2.6 2 4.3 4.5 4.5" />
   </svg>
 );
+export const MenuIcon = ({ className = "size-6" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </svg>
+);
+export const ChatBubbleIcon = ({ className = "size-6" }: P) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden>
+    <path d="M5 4h14a3 3 0 013 3v7a3 3 0 01-3 3h-6l-5 4v-4H5a3 3 0 01-3-3V7a3 3 0 013-3z" fill="currentColor" />
+  </svg>
+);

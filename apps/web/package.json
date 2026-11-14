@@ -3,8 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3002",
-    "build": "next build && node scripts/strip-next-runtime.mjs",
+    "dev": "node scripts/copy-gsap.mjs && next dev -p 3002",
+    "build": "node scripts/copy-gsap.mjs && next build && node scripts/strip-next-runtime.mjs && node scripts/check-csp.mjs",
     "start": "node scripts/serve.mjs",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit"
@@ -22,6 +22,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "gsap": "^3.15.1",
     "tailwindcss": "^4",
     "typescript": "^5"
   },

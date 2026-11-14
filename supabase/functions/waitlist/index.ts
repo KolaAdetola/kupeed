@@ -163,6 +163,8 @@ Deno.serve(async (req) => {
     }
 
     if (action === "join") {
+      // A hidden field only a bot fills in: answer "ok" like a real sign-up, but save nothing and send nothing.
+      if (typeof body.hp === "string" && body.hp.trim() !== "") return json({ ok: true, emails: true });
       const ip = clientIp(req);
       if (!(await turnstileOk(body.turnstile, ip))) return json({ ok: false, error: "bot_check" }, 400);
 

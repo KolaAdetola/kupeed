@@ -6,7 +6,7 @@ import { APP_NAME } from './brand';
  */
 export const landing = {
   meta: {
-    title: `${APP_NAME}: campus dating for verified students`,
+    title: `${APP_NAME}: campus dating at Nile University, built on trust`,
     description:
       'Kupeed is a dating app for real students. A few thoughtful people a day, conversations that go somewhere, and safety built in from the start. Join the waitlist.',
     ogTitle: 'No more awkward cafeteria stares.',
@@ -20,6 +20,8 @@ export const landing = {
       { href: '#faq', label: 'FAQ' },
     ],
     cta: 'Join the waitlist',
+    ctaShort: 'Join',
+    menu: 'Menu',
     ariaLabel: 'Main',
   },
   hero: {
@@ -53,6 +55,12 @@ export const landing = {
     submit: 'Save my spot',
     submitting: 'Saving…',
     note: 'One email when we launch. No spam, ever. Unsubscribe anytime.',
+    fixTitle: 'Please check these',
+    consentNeeded: 'Please tick the box to confirm you are 18 or older.',
+    emailNeeded: 'Add your email address.',
+    schoolNeeded: 'Choose your school, or tell us which one.',
+    yearNeeded: 'Choose your level.',
+    sentLabel: 'Saved',
     success: "You're on the list! Check your inbox to confirm.",
     successHint: "Can't find it? Look in spam or promotions.",
     // While confirmation emails are paused: the sign-up is saved, and nothing was sent.
@@ -67,9 +75,10 @@ export const landing = {
       bot_check: "We couldn't check that you're a person. Please try again.",
       unavailable: 'Something went wrong on our side. Please try again in a moment.',
       network: 'Check your connection and try again.',
+      offline: 'You look to be offline. Reconnect and try again: we’ve kept what you typed.',
     },
   },
-  trust: ['Verified students only', 'A few people a day, not endless swiping', 'Every report reviewed by a real person'],
+  trust: ['Verified students only', 'A few matches each morning', 'No endless swiping', '18+ only', 'Every report reviewed by a real person'],
   how: {
     eyebrow: 'How it works',
     title: 'Three steps from “who’s that?” to “hey”.',
@@ -206,7 +215,8 @@ export const landing = {
   },
   footer: {
     links: { terms: 'Terms', privacy: 'Privacy', guidelines: 'Community Guidelines', ambassadors: 'Campus ambassadors', instagram: 'Instagram', tiktok: 'TikTok' },
-    disclaimer: `${APP_NAME} is an independent app made for students and is not run or endorsed by any university.`,
+    disclaimer: `${APP_NAME} is an independent app made for students and is not run or endorsed by Nile University or any other university.`,
+    contact: 'Contact us',
     legalAria: 'Legal and social',
   },
   confirm: {
