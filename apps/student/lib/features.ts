@@ -5,6 +5,15 @@
  */
 export const EMAILS_ENABLED = process.env.NEXT_PUBLIC_EMAILS_ENABLED !== "false";
 
+/**
+ * Invite codes are switched OFF in the student app by default: sign-up is a school email, a password, then the emailed 6-digit
+ * code, and the school email verifies the student. Set NEXT_PUBLIC_INVITE_CODES_ENABLED=true (and redeploy) to bring the invite
+ * code field and screen back. Invite codes themselves stay in the database and in Admin > Campuses either way.
+ * Turning them off also needs the database setting `school_email_verifies` to be true (see the README), and Supabase's
+ * "Confirm email" to be ON, otherwise nothing checks that the person owns the school email.
+ */
+export const INVITE_CODES_ENABLED = process.env.NEXT_PUBLIC_INVITE_CODES_ENABLED === "true";
+
 /** Set when the invite code didn't work at sign-up, so the verification screen can say why. */
 export const INVITE_PROBLEM_KEY = "kupeed-invite-problem";
 

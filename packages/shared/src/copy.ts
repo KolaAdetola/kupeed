@@ -26,6 +26,11 @@ export const copy = {
     signUp: {
       title: 'Join Kupeed',
       body: 'Ask your campus representative for an invite code. It verifies you and puts you at your school.',
+      // Invite codes switched off: the way it was. A school email, a password and an emailed code.
+      titleSchool: 'Join with your school email',
+      bodySchool: 'Use your school email and you’re verified automatically.',
+      schoolEmailOnly: 'Please use your school email',
+      schoolEmailOnlyBody: 'Kupeed verifies you with your school email address. If your school isn’t open yet, join the waitlist and we’ll tell you when it is.',
       inviteLabel: 'Invite code',
       invitePlaceholder: 'XXXX-XXXX-XX',
       inviteHelp: 'From your campus representative. It works once.',
@@ -157,6 +162,13 @@ export const copy = {
     keepBrowsing: 'Keep browsing',
   },
   verification: {
+    // Shown when invite codes and ID checks are both off and the account has no school: the way in is a school email.
+    schoolOnly: {
+      title: 'We couldn’t verify you from this email',
+      body: 'Kupeed verifies you with your school email address. Log out and sign up again with your school email. If your school isn’t open yet, join the waitlist and we’ll tell you when it is.',
+      logOut: 'Log out',
+      waitlist: 'Join the waitlist',
+    },
     invite: {
       title: 'Enter your invite code',
       body: 'Your campus representative gave you a code. It verifies you and puts you at your school.',

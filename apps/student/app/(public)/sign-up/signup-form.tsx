@@ -14,7 +14,7 @@ import {
   redeemInviteCode,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { INVITE_PROBLEM_KEY, SITE_URL } from "@/lib/features";
+import { INVITE_CODES_ENABLED, INVITE_PROBLEM_KEY, SITE_URL } from "@/lib/features";
 import { Button, ErrorNote } from "@/components/ui";
 import { AgreeToLegalLabel, ConsentCheckbox } from "@/components/consent-checkbox";
 import { AuthPage, CodeField, EmailField, Heading, InviteCodeField, PasswordField, authErrorMessage } from "../auth-ui";
@@ -56,6 +56,8 @@ export function SignUpForm() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [notOpen, setNotOpen] = useState<string | null>(null);
+  // Invite codes off: a personal address can't be verified, so say so before creating an account.
+  const [notSchool, setNotSchool] = useState(false);
 
   const cleanEmail = email.trim().toLowerCase();
 
@@ -66,7 +68,7 @@ export function SignUpForm() {
     if (userId) {
       await recordConsents(sb, userId, [{ document: "terms" }, { document: "privacy" }, { document: "guidelines" }]).catch(() => {});
     }
-    const wanted = invite || recall(INVITE_KEY) || "";
+    const wanted = INVITE_CODES_ENABLED ? invite || recall(INVITE_KEY) || "" : "";
     remember(INVITE_KEY, null);
     let destination = "/today";
     if (wanted) {
@@ -81,7 +83,7 @@ export function SignUpForm() {
         remember(INVITE_PROBLEM_KEY, hint === "invite_rate" ? c.signUp.inviteTooMany : c.signUp.inviteInvalid);
         destination = "/verify";
       }
-    } else {
+    } else if (INVITE_CODES_ENABLED) {
       destination = "/verify";
     }
     router.replace(destination);
@@ -93,6 +95,7 @@ export function SignUpForm() {
     setBusy(true);
     setError(null);
     setNotOpen(null);
+    setNotSchool(false);
     const sb = getSupabase();
 
     // A school that isn't open yet can't sign up: they join the waitlist instead.
@@ -101,6 +104,11 @@ export function SignUpForm() {
       if (pre.status === "waitlist") {
         setBusy(false);
         setNotOpen(pre.short_name ?? "your school");
+        return;
+      }
+      if (!INVITE_CODES_ENABLED && pre.matched === false) {
+        setBusy(false);
+        setNotSchool(true);
         return;
       }
     } catch {
@@ -114,7 +122,7 @@ export function SignUpForm() {
     if (data.session) return enter(data.session.user.id);
     // Otherwise a code was emailed. We say this whether or not the address already had an account, so nobody can
     // use this screen to find out who's on the app. The invite code waits until they have confirmed.
-    remember(INVITE_KEY, invite);
+    if (INVITE_CODES_ENABLED) remember(INVITE_KEY, invite);
     setStep("code");
   }
 
@@ -192,11 +200,22 @@ export function SignUpForm() {
   return (
     <AuthPage backHref="/welcome">
       <form onSubmit={create} className="flex flex-1 flex-col gap-6">
-        <Heading title={c.signUp.title} body={c.signUp.body} />
+        <Heading title={INVITE_CODES_ENABLED ? c.signUp.title : c.signUp.titleSchool} body={INVITE_CODES_ENABLED ? c.signUp.body : c.signUp.bodySchool} />
         <EmailField value={email} onChange={setEmail} />
         <PasswordField label={c.choosePassword} value={password} onChange={setPassword} mode="new" showHint />
-        <InviteCodeField value={invite} onChange={setInvite} />
+        {INVITE_CODES_ENABLED && <InviteCodeField value={invite} onChange={setInvite} />}
         {error && <ErrorNote>{error}</ErrorNote>}
+        {notSchool && (
+          <div role="status" className="flex flex-col gap-2 rounded-2xl bg-sunny-tint p-4 text-ink-fixed">
+            <p className="font-bold">{c.signUp.schoolEmailOnly}</p>
+            <p className="text-sm">{c.signUp.schoolEmailOnlyBody}</p>
+            {SITE_URL && (
+              <a href={`${SITE_URL}/#waitlist`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+                {c.signUp.joinWaitlist}
+              </a>
+            )}
+          </div>
+        )}
         {notOpen && (
           <div role="status" className="flex flex-col gap-2 rounded-2xl bg-sunny-tint p-4 text-ink-fixed">
             <p className="font-bold">{c.signUp.notOpen(notOpen)}</p>
@@ -216,7 +235,7 @@ export function SignUpForm() {
           <p className="text-sm leading-relaxed">{c.ageNote}</p>
         </div>
         <div className="mt-auto flex flex-col gap-4">
-          <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH || invite.length !== INVITE_CODE_LENGTH}>
+          <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH || (INVITE_CODES_ENABLED && invite.length !== INVITE_CODE_LENGTH)}>
             {busy ? c.signUp.submitting : c.signUp.submit}
           </Button>
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">

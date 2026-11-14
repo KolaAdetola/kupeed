@@ -39,7 +39,7 @@ export const getMyCampus = (sb: Client) => call<MyCampus | null>(sb, 'get_my_cam
 
 /** Before an account exists: is this school's email address open? */
 export const checkSignupEmail = (sb: Client, email: string) =>
-  call<{ status: 'open' | 'waitlist'; short_name?: string }>(sb, 'check_signup_email', { p_email: email });
+  call<{ status: 'open' | 'waitlist'; short_name?: string; /** Is the domain one of our schools'? */ matched?: boolean }>(sb, 'check_signup_email', { p_email: email });
 
 // ---- Invite codes (student side) ----------------------------------------------------------------------------------
 

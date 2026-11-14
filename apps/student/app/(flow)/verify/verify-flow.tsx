@@ -19,7 +19,7 @@ import {
   type MyVerification,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { INVITE_PROBLEM_KEY } from "@/lib/features";
+import { INVITE_CODES_ENABLED, INVITE_PROBLEM_KEY, SITE_URL } from "@/lib/features";
 import { InviteCodeField } from "@/app/(public)/auth-ui";
 import { ConsentCheckbox } from "@/components/consent-checkbox";
 import { ErrorNote, Spinner, VerificationPill, VerifiedBadge, buttonClass } from "@/components/ui";
@@ -146,6 +146,34 @@ export function VerifyFlow() {
         <Link href="/onboarding" className={buttonClass("primary", "mt-4")}>
           Set up my profile while I wait
         </Link>
+      </div>
+    );
+  }
+
+  // Not verified, invite codes are hidden and ID checks are off: the way in is a school email. Say so calmly.
+  if (!state.id_upload_enabled && !INVITE_CODES_ENABLED) {
+    const s = copy.verification.schoolOnly;
+    return (
+      <div className="flex flex-col gap-5">
+        <VerificationPill status={state.status} />
+        <h1 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{s.title}</h1>
+        <p className="text-muted">{s.body}</p>
+        {SITE_URL && (
+          <a href={`${SITE_URL}/#waitlist`} className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
+            {s.waitlist}
+          </a>
+        )}
+        <button
+          type="button"
+          className={buttonClass("primary")}
+          onClick={async () => {
+            await getSupabase().auth.signOut();
+            router.replace("/sign-up");
+            router.refresh();
+          }}
+        >
+          {s.logOut}
+        </button>
       </div>
     );
   }
