@@ -6,6 +6,7 @@ import { ShieldAlert } from "lucide-react";
 import type { StaffRole } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { Sidebar } from "@/components/sidebar";
+import { CampusBar, CampusProvider } from "@/components/campus-context";
 import { Button } from "@/components/ui/button";
 
 type Staff = { user_id: string; role: StaffRole; display_name: string };
@@ -25,6 +26,8 @@ export function useStaff() {
 export function StaffGate({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [staff, setStaff] = useState<Staff | null | "none">(null);
+  // Student-ID checks are off for now: the Verification page only shows in the menu when they're on.
+  const [idChecks, setIdChecks] = useState(false);
 
   useEffect(() => {
     const sb = getSupabase();
@@ -36,7 +39,12 @@ export function StaffGate({ children }: { children: ReactNode }) {
         .eq("user_id", data.user.id)
         .eq("is_active", true)
         .maybeSingle();
-      setStaff((row as Staff | null) ?? "none");
+      const found = (row as Staff | null) ?? null;
+      setStaff(found ?? "none");
+      if (found && found.role !== "campus_rep") {
+        const { data: flag } = await sb.from("app_settings").select("value").eq("key", "id_verification_enabled").maybeSingle();
+        setIdChecks((flag as { value: unknown } | null)?.value === true);
+      }
     });
   }, []);
 
@@ -66,10 +74,15 @@ export function StaffGate({ children }: { children: ReactNode }) {
 
   return (
     <StaffContext value={staff}>
-      <div className="flex min-h-dvh flex-wrap">
-        <Sidebar name={staff.display_name} role={staff.role} />
-        <main className="min-w-0 flex-[999_1_560px] px-5 py-7 sm:px-8">{children}</main>
-      </div>
+      <CampusProvider role={staff.role}>
+        <div className="flex min-h-dvh flex-wrap">
+          <Sidebar name={staff.display_name} role={staff.role} idChecks={idChecks} />
+          <main className="min-w-0 flex-[999_1_560px] px-5 py-7 sm:px-8">
+            <CampusBar role={staff.role} />
+            {children}
+          </main>
+        </div>
+      </CampusProvider>
     </StaffContext>
   );
 }

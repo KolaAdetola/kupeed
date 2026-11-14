@@ -10,7 +10,8 @@ We collect only what Kupeed needs to work and to keep students safe. We do not s
 
 - **Account:** your email address and a password (stored securely, never in readable form).
 - **Profile:** first name, birth date, gender and who you want to see, course, year, optional hall, photos, prompts and stickers, and what you are looking for.
-- **Verification:** your school email or a photo of your student ID, and the result of the check.
+- **Verification:** the invite code you used (and which campus representative's it was), your school email if you gave one, or a photo of your student ID if ID checks are on, and the result of the check.
+- **Your school:** which campus you belong to, so you only see and are seen by students at the same school.
 - **Using Kupeed:** who you said Interested or Pass to, your matches, your messages (stored encrypted), and when you were last active.
 - **Safety:** blocks, hides and reports, and the messages saved with a report.
 - **Meetup plans:** the place and time you plan with a match, whether you accepted, and when you checked in that you were safe.
@@ -26,6 +27,7 @@ If you join the Kupeed waitlist on our website, we collect only:
 
 - your **email address**
 - your **year level**
+- your **school**, chosen from a list or typed in, so we know where people are asking for Kupeed
 - your **tick that you are 18 or older**, with the version of the wording you agreed to
 - where you came from, if the link you used carried a source (for example a campaign name)
 
@@ -51,6 +53,7 @@ To stop bots and repeated sign-ups we use Cloudflare's Turnstile check on the fo
 - **Events and votes:** other students and our team see only totals, never who RSVP'd or how anyone voted. Answers to the question of the day appear only as percentages.
 - **Games:** your hidden answers stay hidden until both of you have finished. The games you play appear in your chat, so they can be reported like any message.
 - **Your chats** are encrypted when we store them and while they travel. They are not end-to-end encrypted: our servers unlock a message to show it to you and the person you are chatting with, and no screen our team uses shows chat text. If you report someone, the most recent messages in that chat (up to 100) are copied into the report and locked, so our safety team can review them. Only the people who handle reports can open them, and each time one of them does, it is recorded. [How chats are protected](/chat-privacy)
+- **Campus representatives** are students or ambassadors who look after one school. They can see their own school's reports and a limited view of its students (never an email address or birth date), and they can warn, dismiss or escalate a report. Suspending, banning and removing photos are for our safety team. What they open is recorded.
 - **Moderators** see reports and the evidence saved with them. They cannot browse anyone's chats.
 - **Verification reviewers** see your student ID photo only while reviewing it.
 

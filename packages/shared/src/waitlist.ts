@@ -14,8 +14,26 @@ export const WAITLIST_YEARS = [
 export type WaitlistYear = (typeof WAITLIST_YEARS)[number]['value'];
 
 /** What the waitlist Edge Function can say back. Everything except `ok` is something a person can fix or retry. */
-export type WaitlistError = 'invalid_email' | 'invalid_year' | 'not_18' | 'rate_limited' | 'bot_check' | 'unavailable';
-export type WaitlistResult = { ok: true } | { ok: false; error: WaitlistError };
+export type WaitlistError =
+  | 'invalid_email'
+  | 'invalid_year'
+  | 'invalid_school'
+  | 'not_18'
+  | 'rate_limited'
+  | 'bot_check'
+  | 'unavailable';
+/** `emails` is false while confirmation emails are paused: the sign-up is saved, nothing was sent. */
+export type WaitlistResult = { ok: true; emails?: boolean } | { ok: false; error: WaitlistError };
+
+/** One school in the form's list: the campus id, or 'other' with a typed name. */
+export interface WaitlistSchool {
+  id: string;
+  short_name: string;
+  name: string;
+  status: string;
+}
+/** The longest "Other" school name the form accepts. */
+export const WAITLIST_SCHOOL_MAX = 80;
 
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** The same shape check the database makes, so the form can say so before sending anything. */

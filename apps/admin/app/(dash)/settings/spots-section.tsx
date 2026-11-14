@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { SPOT_ICONS, adminCopy } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
+import { ChooseCampus, useCampus } from "@/components/campus-context";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select } from "@/components/ui/input";
 import { addSpot, loadCampuses, loadSpots, saveSpot, type AdminSpot } from "./data";
@@ -23,24 +24,27 @@ type Result = (ok: string | null, error: string | null) => void | Promise<void>;
 /** The places students can pick when they plan a first meet. Admins and safety leads manage them. */
 export function SpotsSection() {
   const staff = useStaff();
-  const canEdit = staff.role === "admin" || staff.role === "safety_lead";
+  const canEdit = staff.role === "admin" || staff.role === "safety_lead" || staff.role === "campus_rep";
+  const { campusId } = useCampus();
   const [items, setItems] = useState<AdminSpot[] | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!campusId) return;
     try {
-      setItems(await loadSpots(getSupabase()));
+      setItems(await loadSpots(getSupabase(), campusId));
     } catch {
       setError(c.loadFailed);
     }
-  }, []);
+  }, [campusId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     load();
   }, [load]);
 
+  if (!campusId) return <ChooseCampus />;
   if (!items) return error ? <Message error={error} /> : <p className="text-muted">Loading…</p>;
 
   const onResult: Result = async (message, err) => {
@@ -60,7 +64,7 @@ export function SpotsSection() {
           <SpotRow key={s.id} spot={s} canEdit={canEdit} onResult={onResult} />
         ))}
       </ul>
-      {canEdit && <AddSpot campusId={items[0]?.campus_id ?? null} nextSort={Math.max(0, ...items.map((i) => i.sort)) + 10} onResult={onResult} />}
+      {canEdit && <AddSpot campusId={campusId} nextSort={Math.max(0, ...items.map((i) => i.sort)) + 10} onResult={onResult} />}
     </div>
   );
 }

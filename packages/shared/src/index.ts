@@ -10,6 +10,7 @@ export * from './drop';
 export * from './year';
 export * from './chat';
 export * from './privacy';
+export * from './multicampus';
 export * from './meetup';
 export * from './campus';
 export * from './games';

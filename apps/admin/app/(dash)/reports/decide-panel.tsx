@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label, Textarea, Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useStaff } from "@/components/staff-gate";
+import { EscalatePanel } from "./escalate-panel";
 import type { ReportRow } from "./data";
 
 const c = adminCopy.reports.actions;
@@ -20,6 +21,8 @@ const ACTIONS: Action[] = ["dismiss", "warn", "suspend", "ban"];
 export function DecidePanel({ report, onDone }: { report: ReportRow; onDone: (message: string) => void }) {
   const staff = useStaff();
   const canBan = staff.role === "admin" || staff.role === "safety_lead";
+  // A campus representative can dismiss or warn. Suspending and banning are the safety team's: they escalate instead.
+  const isRep = staff.role === "campus_rep";
   const gone = report.reported_id === null; // the reported account was deleted: only dismiss makes sense
 
   const [action, setAction] = useState<Action>("dismiss");
@@ -72,7 +75,7 @@ export function DecidePanel({ report, onDone }: { report: ReportRow; onDone: (me
 
       <div role="radiogroup" aria-label={c.title} className="grid grid-cols-[repeat(auto-fit,minmax(min(200px,100%),1fr))] gap-2">
         {ACTIONS.map((a) => {
-          const disabled = (a !== "dismiss" && gone) || (a === "ban" && !canBan);
+          const disabled = (a !== "dismiss" && gone) || (a === "ban" && !canBan) || (isRep && (a === "suspend" || a === "ban"));
           return (
             <button
               key={a}
@@ -91,7 +94,9 @@ export function DecidePanel({ report, onDone }: { report: ReportRow; onDone: (me
               )}
             >
               <span className="font-bold">{c[a].label}</span>
-              <span className="text-xs text-muted">{a === "ban" && !canBan ? c.banRestricted : c[a].hint}</span>
+              <span className="text-xs text-muted">
+                {isRep && (a === "suspend" || a === "ban") ? adminCopy.escalate.repLimited : a === "ban" && !canBan ? c.banRestricted : c[a].hint}
+              </span>
             </button>
           );
         })}
@@ -155,6 +160,8 @@ export function DecidePanel({ report, onDone }: { report: ReportRow; onDone: (me
           </Button>
         )}
       </div>
+      {isRep && <p className="text-sm text-muted">{adminCopy.escalate.repHint}</p>}
+      <EscalatePanel report={report} onDone={onDone} />
     </section>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { adminCopy, adminSafetyInsights, type AdminSafetyInsights } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { useCampus } from "@/components/campus-context";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,6 +19,7 @@ const TARGET = c.targetHours;
 
 export function InsightsView() {
   const [days, setDays] = useState<number>(30);
+  const { campusId, loading: campusLoading } = useCampus();
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<AdminSafetyInsights | null>(null);
   const [loadedDays, setLoadedDays] = useState<number | null>(null);
@@ -25,7 +27,8 @@ export function InsightsView() {
 
   useEffect(() => {
     let cancelled = false;
-    adminSafetyInsights(getSupabase(), days).then(
+    if (campusLoading) return;
+    adminSafetyInsights(getSupabase(), days, campusId).then(
       (d) => {
         if (cancelled) return;
         setData(d);
@@ -37,7 +40,7 @@ export function InsightsView() {
     return () => {
       cancelled = true;
     };
-  }, [days, attempt]);
+  }, [days, attempt, campusId, campusLoading]);
 
   // While new numbers load, keep the old ones on screen, faded: no flash, no layout jump.
   const refreshing = data !== null && loadedDays !== days && !error;

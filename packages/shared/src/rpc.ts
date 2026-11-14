@@ -97,10 +97,11 @@ export const submitReport = (
 
 export const isStaff = (sb: Client) => call<boolean>(sb, 'is_staff');
 
-export const adminOverview = (sb: Client, days = 30) => call<AdminOverview>(sb, 'admin_overview', { p_days: days });
+export const adminOverview = (sb: Client, days = 30, campusId: string | null = null) =>
+  call<AdminOverview>(sb, 'admin_overview', { p_days: days, p_campus: campusId });
 
 /** Needs migration 20261109000000_fair_suggestions.sql; callers should tolerate it failing until then. */
-export const adminReach = (sb: Client) => call<AdminReach>(sb, 'admin_reach');
+export const adminReach = (sb: Client, campusId: string | null = null) => call<AdminReach>(sb, 'admin_reach', { p_campus: campusId });
 
 /** Staff: take down a banner photo (needs migration 20261112000000_profile_banner.sql). */
 export const removeBanner = (sb: Client, userId: string, note: string) =>
@@ -144,18 +145,19 @@ export const moderateReport = (
 export const assignReport = (sb: Client, reportId: string, staffId?: string) =>
   call<void>(sb, 'assign_report', { p_report: reportId, p_staff: staffId ?? null });
 
-export const adminSafetyInsights = (sb: Client, days = 30) =>
-  call<AdminSafetyInsights>(sb, 'admin_safety_insights', { p_days: days });
+export const adminSafetyInsights = (sb: Client, days = 30, campusId: string | null = null) =>
+  call<AdminSafetyInsights>(sb, 'admin_safety_insights', { p_days: days, p_campus: campusId });
 
 export const adminSearchUsers = (
   sb: Client,
-  opts: { query?: string; filter?: UserFilter; limit?: number; offset?: number } = {},
+  opts: { query?: string; filter?: UserFilter; limit?: number; offset?: number; campusId?: string | null } = {},
 ) =>
   call<AdminUserRow[]>(sb, 'admin_search_users', {
     p_query: opts.query?.trim() || null,
     p_filter: opts.filter ?? 'all',
     p_limit: opts.limit ?? 50,
     p_offset: opts.offset ?? 0,
+    p_campus: opts.campusId ?? null,
   });
 
 export const adminUserDetail = (sb: Client, userId: string) =>

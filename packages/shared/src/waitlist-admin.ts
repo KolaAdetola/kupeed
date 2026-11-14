@@ -12,11 +12,18 @@ export interface WaitlistStats {
   unsubscribed: number;
   by_year: { year: string; confirmed: number; total: number }[];
   per_day: { day: string; signups: number }[];
+  /** False while confirmation emails are paused (sign-ups are saved as pending). */
+  emails_enabled?: boolean;
+  /** Every campus, with how many chose it. */
+  by_school?: { campus_id: string; school: string; status: string; confirmed: number; total: number }[];
+  /** Schools typed into "Other", counted together. */
+  other_schools?: { school: string; total: number }[];
 }
 
 export interface WaitlistExportRow {
   email: string;
   year_level: string;
+  school?: string | null;
   confirmed_at: string;
 }
 
@@ -40,6 +47,9 @@ export function waitlistCsv(rows: WaitlistExportRow[]): string {
     const safe = /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
     return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
-  const lines = ['email,year_level,confirmed_at', ...rows.map((r) => [r.email, r.year_level, r.confirmed_at].map(cell).join(','))];
+  const lines = [
+    'email,year_level,school,confirmed_at',
+    ...rows.map((r) => [r.email, r.year_level, r.school ?? '', r.confirmed_at].map(cell).join(',')),
+  ];
   return lines.join('\r\n') + '\r\n';
 }

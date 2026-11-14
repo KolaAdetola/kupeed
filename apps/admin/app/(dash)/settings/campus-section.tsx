@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { adminCopy, formatPlanTime } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
+import { ChooseCampus, useCampus } from "@/components/campus-context";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import {
@@ -34,7 +35,8 @@ type Result = (ok: string | null, error: string | null) => void | Promise<void>;
 /** What students see in the Campus tab: the security number, Kupeed Socials and the first-social vote. */
 export function CampusSection() {
   const staff = useStaff();
-  const canEdit = staff.role === "admin" || staff.role === "safety_lead";
+  const canEdit = staff.role === "admin" || staff.role === "safety_lead" || staff.role === "campus_rep";
+  const { campusId } = useCampus();
   const [campus, setCampus] = useState<{ id: string; name: string; security_phone: string | null } | null>(null);
   const [events, setEvents] = useState<AdminEvent[] | null>(null);
   const [polls, setPolls] = useState<AdminPoll[]>([]);
@@ -43,9 +45,10 @@ export function CampusSection() {
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!campusId) return;
     try {
       const sb = getSupabase();
-      const [cm, ev, po, ct] = await Promise.all([loadCampusRow(sb), loadEvents(sb), loadPolls(sb), loadCampusCounts(sb)]);
+      const [cm, ev, po, ct] = await Promise.all([loadCampusRow(sb, campusId), loadEvents(sb, campusId), loadPolls(sb, campusId), loadCampusCounts(sb, campusId)]);
       setCampus(cm);
       setEvents(ev);
       setPolls(po);
@@ -53,13 +56,15 @@ export function CampusSection() {
     } catch {
       setError(c.loadFailed);
     }
-  }, []);
+  }, [campusId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount and when the campus changes
+    setEvents(null);
     load();
   }, [load]);
 
+  if (!campusId) return <ChooseCampus />;
   if (!events) return error ? <Message error={error} /> : <p className="text-muted">Loading…</p>;
 
   const onResult: Result = async (message, err) => {

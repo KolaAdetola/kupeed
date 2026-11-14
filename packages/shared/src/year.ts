@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
 import type { YearLevel } from './types';
+import type { CampusState } from './multicampus';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -14,6 +15,10 @@ export interface YearStatus {
   /** True for someone who finished setup at a level that's closed: they see the "not open yet" screen. */
   closed: boolean;
   waitlisted: boolean;
+  /** The student's campus, if they have one yet. */
+  campus?: { name: string; short_name: string; status: string } | null;
+  /** live | prelaunch | paused | setting_up | requested | none. Anything but live is a calm full-screen notice. */
+  campus_state?: CampusState;
 }
 
 /** Needs migration 20261116000000_year_levels.sql; callers treat a failure as "everything open". */

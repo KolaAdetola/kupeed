@@ -4,10 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import { YEAR_LEVELS, adminCopy, yearLabels, type YearLevel } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
+import { ChooseCampus, useCampus } from "@/components/campus-context";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { loadYearOverview, loadYearSettings, saveSetting, type YearOverview, type YearSettings } from "./data";
+import { loadYearOverview, loadYearSettings, saveCampusYearLevels, saveSetting, type YearOverview, type YearSettings } from "./data";
 import { Intro, Message, Row } from "./section-ui";
 
 const c = adminCopy.settings;
@@ -34,6 +35,7 @@ export function WhoCanJoinSection() {
   const staff = useStaff();
   const canEdit = staff.role === "admin" || staff.role === "safety_lead";
   const adminOnly = staff.role === "admin"; // the session date and the ID flag are admin-only settings
+  const { campusId, campus, reload } = useCampus();
   const [overview, setOverview] = useState<YearOverview | null>(null);
   const [settings, setSettings] = useState<YearSettings | null>(null);
   const [date, setDate] = useState("");
@@ -45,17 +47,19 @@ export function WhoCanJoinSection() {
   const load = useCallback(async () => {
     try {
       const sb = getSupabase();
-      const [o, s] = await Promise.all([loadYearOverview(sb), loadYearSettings(sb)]);
+      if (!campusId) return;
+      const [o, s] = await Promise.all([loadYearOverview(sb, campusId), loadYearSettings(sb)]);
       setOverview(o);
       setSettings(s);
       setDate(s.advanceDate);
     } catch {
       setError(c.loadFailed);
     }
-  }, []);
+  }, [campusId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount and when the campus changes
+    setOverview(null);
     load();
   }, [load]);
 
@@ -68,8 +72,11 @@ export function WhoCanJoinSection() {
     setError(null);
     setOk(null);
     try {
-      await saveSetting(getSupabase(), "allowed_year_levels", next, staff.user_id);
+      // The levels are this campus's own rule now (the app-wide rule is only the fallback for a campus without one).
+      if (!campusId || !campus) throw new Error(c.loadFailed);
+      await saveCampusYearLevels(getSupabase(), campusId, campus.settings, next);
       setOverview({ ...overview, allowed: next });
+      reload();
       setOk(w.saved);
       setConfirm(null);
     } catch (e) {
@@ -96,6 +103,7 @@ export function WhoCanJoinSection() {
 
   // Only admins and safety leads can see or change this (the database function refuses everyone else).
   if (!canEdit) return <Intro>{w.readOnly}</Intro>;
+  if (!campusId) return <ChooseCampus />;
   if (!overview || !settings) return error ? <Message error={error} /> : <p className="text-muted">Loading…</p>;
 
   return (

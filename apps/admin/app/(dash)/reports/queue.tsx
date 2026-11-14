@@ -6,6 +6,7 @@ import { adminCopy, type Severity } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/page-header";
 import { useStaff } from "@/components/staff-gate";
+import { useCampus } from "@/components/campus-context";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select } from "@/components/ui/input";
@@ -17,6 +18,7 @@ const c = adminCopy.reports;
 
 export function ReportsQueue() {
   const staff = useStaff();
+  const { campusId, loading: campusLoading } = useCampus();
   const [tab, setTab] = useState<ReportTab>("open");
   const [items, setItems] = useState<ReportRow[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -27,7 +29,7 @@ export function ReportsQueue() {
 
   const load = useCallback(async (which: ReportTab) => {
     try {
-      const rows = await loadReports(getSupabase(), which);
+      const rows = await loadReports(getSupabase(), which, campusId);
       setError(null);
       setItems(rows);
       setSelectedId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : null));
@@ -35,12 +37,13 @@ export function ReportsQueue() {
       setError(c.loadFailed);
       setItems((cur) => cur ?? []);
     }
-  }, []);
+  }, [campusId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when the tab changes
+    if (campusLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when the tab or campus changes
     load(tab);
-  }, [tab, load]);
+  }, [tab, load, campusLoading]);
 
   const visible = useMemo(
     () =>

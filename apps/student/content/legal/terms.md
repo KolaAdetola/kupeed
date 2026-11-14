@@ -1,13 +1,13 @@
 ## The short version
 
-Kupeed is for verified students of Nile University of Nigeria who are 18 or older. Be yourself, be kind, and respect other people's choices. We can warn, suspend or remove accounts that break these rules. Meeting someone is your decision, so take care when you do.
+Kupeed is for verified students of the schools where it is open, and you must be 18 or older. Be yourself, be kind, and respect other people's choices. We can warn, suspend or remove accounts that break these rules. Meeting someone is your decision, so take care when you do.
 
 ## 1. Who can use Kupeed
 
 You can use Kupeed only if you are:
 
 - 18 years old or older, and
-- a current student of Nile University of Nigeria, confirmed through our verification step.
+- a current student of a school where Kupeed is open, confirmed through our verification step (for now, an invite code from your campus representative).
 
 You may have one account. Tell us the truth about who you are, including your name, photos and details. Do not pretend to be someone else.
 

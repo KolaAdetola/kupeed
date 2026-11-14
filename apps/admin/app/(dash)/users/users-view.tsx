@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { Search } from "lucide-react";
+import { useCampus } from "@/components/campus-context";
 import { adminCopy, adminSearchUsers, type AdminUserRow, type UserFilter } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { PageHeader } from "@/components/page-header";
@@ -23,6 +24,7 @@ export function UsersView() {
   const [query, setQuery] = useState(fromUrl);
   const [search, setSearch] = useState(fromUrl); // the query we actually run, after a short pause in typing
   const [filter, setFilter] = useState<UserFilter>("all");
+  const { campusId, loading: campusLoading } = useCampus();
   const [rows, setRows] = useState<AdminUserRow[] | null>(null);
   const [more, setMore] = useState(false);
   // An exact user ID in the link opens that person straight away.
@@ -39,7 +41,7 @@ export function UsersView() {
     async (offset: number) => {
       const id = ++latest.current;
       try {
-        const page = await adminSearchUsers(getSupabase(), { query: search, filter, limit: PAGE, offset });
+        const page = await adminSearchUsers(getSupabase(), { query: search, filter, limit: PAGE, offset, campusId });
         if (id !== latest.current) return;
         setError(null);
         setRows((cur) => (offset === 0 ? page : [...(cur ?? []), ...page]));
@@ -50,13 +52,14 @@ export function UsersView() {
         setRows((cur) => cur ?? []);
       }
     },
-    [search, filter],
+    [search, filter, campusId],
   );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when the search or filter changes
+    if (campusLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch when the search, filter or campus changes
     load(0);
-  }, [load]);
+  }, [load, campusLoading]);
 
   const selected = rows?.find((r) => r.user_id === selectedId) ?? null;
 

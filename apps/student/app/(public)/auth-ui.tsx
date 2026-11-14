@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
-import { CODE_LENGTH, MIN_PASSWORD_LENGTH, copy } from "@campus/shared";
+import { CODE_LENGTH, MIN_PASSWORD_LENGTH, cleanInviteCode, copy, formatInviteCode } from "@campus/shared";
 
 const c = copy.auth;
 
@@ -126,6 +126,26 @@ export function PasswordField({
           {visible ? <EyeOff aria-hidden className="size-5" /> : <Eye aria-hidden className="size-5" />}
         </button>
       </div>
+    </Field>
+  );
+}
+
+/** The invite code from a campus representative: letters and digits, shown as XXXX-XXXX-XX. */
+export function InviteCodeField({ value, onChange, id = "invite" }: { value: string; onChange: (v: string) => void; id?: string }) {
+  return (
+    <Field id={id} label={copy.auth.signUp.inviteLabel} hint={copy.auth.signUp.inviteHelp}>
+      <input
+        id={id}
+        autoComplete="off"
+        autoCapitalize="characters"
+        spellCheck={false}
+        maxLength={12}
+        required
+        placeholder={copy.auth.signUp.invitePlaceholder}
+        value={formatInviteCode(value)}
+        onChange={(e) => onChange(cleanInviteCode(e.target.value))}
+        className="font-display h-16 w-full rounded-input border-2 border-line bg-card px-4 text-center text-2xl tracking-[0.2em] uppercase outline-none focus:border-indigo focus:ring-4 focus:ring-coral-tint dark:focus:border-muted"
+      />
     </Field>
   );
 }

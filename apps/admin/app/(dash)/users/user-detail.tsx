@@ -148,14 +148,14 @@ export function UserDetailPanel({ row, onChanged }: { row: AdminUserRow; onChang
         </Section>
 
         <Section title={c.photos.title}>
-          <PhotoGrid photos={photos} urls={urls} canRemove={staff.role !== "verifier"} onRemoved={() => done(c.photos.done)} />
+          <PhotoGrid photos={photos} urls={urls} canRemove={staff.role !== "verifier" && staff.role !== "campus_rep"} onRemoved={() => done(c.photos.done)} />
         </Section>
 
         <Section title={c.banner.title}>
           <BannerRow
             userId={row.user_id}
             banner={detail.profile.banner}
-            canRemove={staff.role !== "verifier"}
+            canRemove={staff.role !== "verifier" && staff.role !== "campus_rep"}
             onRemoved={() => done(c.banner.done)}
           />
         </Section>

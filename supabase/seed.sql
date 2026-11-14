@@ -5,8 +5,8 @@
 
 -- Campus --------------------------------------------------------------
 -- The school email domain(s) that count as verified. Nile's is below; change it if you add another campus.
-insert into public.campuses (slug, name, email_domains, timezone)
-values ('nile', 'Nile University of Nigeria', array['nileuniversity.edu.ng'], 'Africa/Lagos')
+insert into public.campuses (slug, name, short_name, city, status, email_domains, timezone)
+values ('nile', 'Nile University of Nigeria', 'Nile', 'Abuja', 'live', array['nileuniversity.edu.ng'], 'Africa/Lagos')
 on conflict (slug) do nothing;
 
 -- Halls: add the real halls of residence in the Supabase table editor (public.halls) or with an insert like the one below.

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { adminCopy } from "@campus/shared";
 import { PageHeader } from "@/components/page-header";
+import { useStaff } from "@/components/staff-gate";
 import { Card, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { AnnouncementsSection } from "./announcements-section";
@@ -15,10 +16,15 @@ import { CampusSection } from "./campus-section";
 
 const c = adminCopy.settings;
 type Tab = keyof typeof c.tabs;
-const TABS = Object.keys(c.tabs) as Tab[];
+const ALL_TABS = Object.keys(c.tabs) as Tab[];
+// A campus representative looks after their campus's content only: the campus tab and the meetup spots.
+const REP_TABS: Tab[] = ["campus", "spots"];
 
 export function SettingsView() {
-  const [tab, setTab] = useState<Tab>("rules");
+  const staff = useStaff();
+  const TABS = staff.role === "campus_rep" ? REP_TABS : ALL_TABS;
+  const [chosen, setTab] = useState<Tab>("rules");
+  const tab = TABS.includes(chosen) ? chosen : TABS[0];
 
   return (
     <>

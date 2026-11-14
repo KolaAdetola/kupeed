@@ -4,42 +4,87 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
-import { CODE_LENGTH, MIN_PASSWORD_LENGTH, copy, recordConsents } from "@campus/shared";
+import {
+  CODE_LENGTH,
+  INVITE_CODE_LENGTH,
+  MIN_PASSWORD_LENGTH,
+  checkSignupEmail,
+  copy,
+  recordConsents,
+  redeemInviteCode,
+} from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { INVITE_PROBLEM_KEY, SITE_URL } from "@/lib/features";
 import { Button, ErrorNote } from "@/components/ui";
 import { AgreeToLegalLabel, ConsentCheckbox } from "@/components/consent-checkbox";
-import { AuthPage, CodeField, EmailField, Heading, PasswordField, authErrorMessage } from "../auth-ui";
+import { AuthPage, CodeField, EmailField, Heading, InviteCodeField, PasswordField, authErrorMessage } from "../auth-ui";
 
 const c = copy.auth;
 
+// If the project does ask for an emailed code, the invite code is kept until the account is confirmed.
+const INVITE_KEY = "kupeed-invite";
+const remember = (key: string, value: string | null) => {
+  try {
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    /* private window: the code is still in memory for this visit */
+  }
+};
+const recall = (key: string) => {
+  try {
+    return sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
 /**
- * New students: choose an email and a password, then confirm the email once with a
- * 6-digit code. That code is the only one they're ever asked for (apart from resetting
- * a forgotten password): from then on they log in with the password.
+ * New students: an email, a password and the invite code from their campus representative. The code verifies them and
+ * puts them at their school, so there is nothing else to confirm. (If the project is set to email a 6-digit code, that
+ * step still appears, and the invite code is used right after it.)
  */
 export function SignUpForm() {
   const router = useRouter();
   const [step, setStep] = useState<"form" | "code">("form");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [invite, setInvite] = useState("");
   const [code, setCode] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [notOpen, setNotOpen] = useState<string | null>(null);
 
   const cleanEmail = email.trim().toLowerCase();
+
   // Record what they agreed to as soon as they have a session. If this fails, the consent gate asks again
-  // before they can use the app, so nobody gets in without it being on record.
+  // before they can use the app, so nobody gets in without it being on record. Then use the invite code.
   const enter = async (userId?: string) => {
+    const sb = getSupabase();
     if (userId) {
-      await recordConsents(getSupabase(), userId, [
-        { document: "terms" },
-        { document: "privacy" },
-        { document: "guidelines" },
-      ]).catch(() => {});
+      await recordConsents(sb, userId, [{ document: "terms" }, { document: "privacy" }, { document: "guidelines" }]).catch(() => {});
     }
-    router.replace("/today");
+    const wanted = invite || recall(INVITE_KEY) || "";
+    remember(INVITE_KEY, null);
+    let destination = "/today";
+    if (wanted) {
+      try {
+        const result = await redeemInviteCode(sb, wanted);
+        if (!result.ok) {
+          remember(INVITE_PROBLEM_KEY, c.signUp.inviteInvalid);
+          destination = "/verify";
+        }
+      } catch (e) {
+        const hint = (e as { hint?: string }).hint;
+        remember(INVITE_PROBLEM_KEY, hint === "invite_rate" ? c.signUp.inviteTooMany : c.signUp.inviteInvalid);
+        destination = "/verify";
+      }
+    } else {
+      destination = "/verify";
+    }
+    router.replace(destination);
     router.refresh();
   };
 
@@ -47,13 +92,29 @@ export function SignUpForm() {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { data, error } = await getSupabase().auth.signUp({ email: cleanEmail, password });
+    setNotOpen(null);
+    const sb = getSupabase();
+
+    // A school that isn't open yet can't sign up: they join the waitlist instead.
+    try {
+      const pre = await checkSignupEmail(sb, cleanEmail);
+      if (pre.status === "waitlist") {
+        setBusy(false);
+        setNotOpen(pre.short_name ?? "your school");
+        return;
+      }
+    } catch {
+      /* the database enforces it anyway: carry on */
+    }
+
+    const { data, error } = await sb.auth.signUp({ email: cleanEmail, password });
     setBusy(false);
     if (error) return setError(authErrorMessage(error));
     // If the project doesn't require email confirmation, Supabase signs them straight in.
     if (data.session) return enter(data.session.user.id);
-    // Otherwise a code was emailed. We say this whether or not the address already had an
-    // account, so nobody can use this screen to find out who's on the app.
+    // Otherwise a code was emailed. We say this whether or not the address already had an account, so nobody can
+    // use this screen to find out who's on the app. The invite code waits until they have confirmed.
+    remember(INVITE_KEY, invite);
     setStep("code");
   }
 
@@ -134,7 +195,19 @@ export function SignUpForm() {
         <Heading title={c.signUp.title} body={c.signUp.body} />
         <EmailField value={email} onChange={setEmail} />
         <PasswordField label={c.choosePassword} value={password} onChange={setPassword} mode="new" showHint />
+        <InviteCodeField value={invite} onChange={setInvite} />
         {error && <ErrorNote>{error}</ErrorNote>}
+        {notOpen && (
+          <div role="status" className="flex flex-col gap-2 rounded-2xl bg-sunny-tint p-4 text-ink-fixed">
+            <p className="font-bold">{c.signUp.notOpen(notOpen)}</p>
+            <p className="text-sm">{c.signUp.notOpenBody}</p>
+            {SITE_URL && (
+              <a href={`${SITE_URL}/#waitlist`} className="inline-flex min-h-11 items-center font-bold underline underline-offset-4">
+                {c.signUp.joinWaitlist}
+              </a>
+            )}
+          </div>
+        )}
         <ConsentCheckbox checked={agreed} onChange={setAgreed}>
           <AgreeToLegalLabel />
         </ConsentCheckbox>
@@ -143,7 +216,7 @@ export function SignUpForm() {
           <p className="text-sm leading-relaxed">{c.ageNote}</p>
         </div>
         <div className="mt-auto flex flex-col gap-4">
-          <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH}>
+          <Button type="submit" disabled={busy || !agreed || !email || password.length < MIN_PASSWORD_LENGTH || invite.length !== INVITE_CODE_LENGTH}>
             {busy ? c.signUp.submitting : c.signUp.submit}
           </Button>
           <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-sm text-muted">

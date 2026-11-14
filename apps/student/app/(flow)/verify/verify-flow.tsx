@@ -10,13 +10,17 @@ import {
   friendlyError,
   copy,
   getMyVerification,
+  INVITE_CODE_LENGTH,
   LEGAL_PATHS,
+  redeemInviteCode,
   recordConsents,
   ownedPath,
   submitIdVerification,
   type MyVerification,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { INVITE_PROBLEM_KEY } from "@/lib/features";
+import { InviteCodeField } from "@/app/(public)/auth-ui";
 import { ConsentCheckbox } from "@/components/consent-checkbox";
 import { ErrorNote, Spinner, VerificationPill, VerifiedBadge, buttonClass } from "@/components/ui";
 
@@ -26,7 +30,42 @@ export function VerifyFlow() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [idConsent, setIdConsent] = useState(false);
+  const [invite, setInvite] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const v = copy.verification.invite;
+
+  // If the code didn't work at sign-up, say so here (once).
+  useEffect(() => {
+    try {
+      const problem = sessionStorage.getItem(INVITE_PROBLEM_KEY);
+      if (problem) {
+        sessionStorage.removeItem(INVITE_PROBLEM_KEY);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- read once on arrival
+        setError(problem);
+      }
+    } catch {
+      /* private window */
+    }
+  }, []);
+
+  async function redeem(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await redeemInviteCode(getSupabase(), invite);
+      if (!result.ok) {
+        setError(v.invalid);
+        return;
+      }
+      await load();
+      router.refresh();
+    } catch (err) {
+      setError((err as { hint?: string }).hint === "invite_rate" ? v.tooMany : friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   const load = useCallback(async () => {
     try {
@@ -37,7 +76,6 @@ export function VerifyFlow() {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     load();
   }, [load]);
 
@@ -83,7 +121,7 @@ export function VerifyFlow() {
           <VerifiedBadge bounce />
         </div>
         <h1 className="font-display text-4xl font-bold text-indigo dark:text-ink">{copy.verification.verified}</h1>
-        <p className="text-muted">Your mint badge tells everyone you&rsquo;re a real Nile student.</p>
+        <p className="text-muted">{state.campus ? v.verifiedBody(state.campus.short_name) : v.verifiedBodyNoCampus}</p>
         <Link href="/today" className={buttonClass("primary", "mt-4")}>
           See today&rsquo;s people
         </Link>
@@ -109,6 +147,28 @@ export function VerifyFlow() {
           Set up my profile while I wait
         </Link>
       </div>
+    );
+  }
+
+  // Not verified yet, and ID checks are off: the way in is an invite code from a campus representative.
+  if (!state.id_upload_enabled) {
+    return (
+      <form onSubmit={redeem} className="flex flex-col gap-5">
+        {back}
+        <VerificationPill status={state.status} />
+        <h1 className="font-display text-3xl leading-tight font-bold text-indigo dark:text-ink">{v.title}</h1>
+        <p className="text-muted">{v.body}</p>
+        <InviteCodeField value={invite} onChange={setInvite} />
+        {error && <ErrorNote>{error}</ErrorNote>}
+        <button
+          type="submit"
+          disabled={busy || invite.length !== INVITE_CODE_LENGTH}
+          className={buttonClass("primary", "disabled:opacity-60")}
+        >
+          {busy ? v.submitting : v.submit}
+        </button>
+        <p className="text-sm text-muted">{v.noCode}</p>
+      </form>
     );
   }
 

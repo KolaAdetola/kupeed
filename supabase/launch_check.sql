@@ -20,7 +20,10 @@ from (values
   ('ID cleanup fix',     exists (select 1 from pg_constraint where conname = 'verification_requests_id_image_present'), '20261121000001_fix_id_image_cleanup.sql'),
   ('waitlist',           to_regclass('public.waitlist') is not null,                                            '20261122000000_waitlist.sql'),
   ('data protection',    to_regprocedure('public.get_report_evidence(uuid)') is not null,                       '20261123000000_data_protection.sql (run supabase/setup_vault_keys.sql first)'),
-  ('encrypted messages', to_regprocedure('public.send_message(uuid,public.message_kind,text,text,smallint,uuid)') is not null, '20261124000000_encrypted_messages.sql')
+  ('encrypted messages', to_regprocedure('public.send_message(uuid,public.message_kind,text,text,smallint,uuid)') is not null, '20261124000000_encrypted_messages.sql'),
+  ('campus status',      exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'campuses' and column_name = 'status'), '20261125000001_multi_campus.sql (run 20261125000000 first)'),
+  ('campus admin',       to_regprocedure('public.redeem_invite_code(text)') is not null,                        '20261125000002_campus_admin.sql'),
+  ('waitlist schools',   exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'waitlist' and column_name = 'campus_id'), '20261125000003_waitlist_schools.sql')
 ) as t(check_name, ok, fix);
 
 -- 2. Are the scheduled jobs set up? You should see all 11 rows, each with active = true. A missing one means that job isn't scheduled:
@@ -69,3 +72,18 @@ select verification_status, count(*) from public.profiles group by verification_
 --     Both rows should say true. If one is missing, run supabase/setup_vault_keys.sql.
 select k.name, exists (select 1 from vault.secrets s where s.name = k.name) as in_vault
 from (values ('email_hash_key'), ('moderation_key'), ('messages_key')) as k(name);
+
+-- 11. Campuses: each should have a status, and at least one should be live. Nile should say live.
+select slug, short_name, status, city from public.campuses order by created_at;
+
+-- 12. Who is staff, and which campuses they cover. Every non-admin should have at least one campus, or they see nothing.
+select s.display_name, s.role, s.is_active,
+       coalesce((select string_agg(c.short_name, ', ' order by c.short_name)
+                   from public.staff_campuses sc join public.campuses c on c.id = sc.campus_id
+                  where sc.staff_id = s.user_id), case when s.role = 'admin' then '(all)' else 'NONE: assign a campus' end) as campuses
+from public.staff s order by s.role, s.display_name;
+
+-- 13. The switches for this phase. Expect: school_email_verifies false, id_verification_enabled false,
+--     waitlist_emails_enabled false until you can send email.
+select key, value from public.app_settings
+ where key in ('school_email_verifies', 'id_verification_enabled', 'waitlist_emails_enabled') order by key;

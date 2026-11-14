@@ -8,7 +8,7 @@ import { copy } from './copy';
  *  - Anything else (a permission error, a bug, a raw server message) becomes a calm generic line, never the raw text.
  */
 export function friendlyError(e: unknown, fallback: string = copy.errors.generic): string {
-  const err = (e ?? {}) as { message?: unknown; code?: unknown; name?: unknown };
+  const err = (e ?? {}) as { message?: unknown; code?: unknown; name?: unknown; hint?: unknown };
   const message = typeof err.message === 'string' ? err.message : '';
   const code = typeof err.code === 'string' ? err.code : '';
 
@@ -18,6 +18,8 @@ export function friendlyError(e: unknown, fallback: string = copy.errors.generic
   if (code === 'PGRST301' || code === '28000' || /jwt expired|invalid jwt|not signed in/i.test(message)) {
     return copy.errors.signedOut;
   }
+  // A campus representative reaching for something only the safety team can do: the message says what to do instead.
+  if (err.hint === 'rep_limit' && message) return message;
   if (code === '42501' || /permission denied|row-level security/i.test(message)) {
     return copy.errors.notAllowed;
   }

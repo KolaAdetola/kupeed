@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Lock, Upload, X } from "lucide-react";
 import { BUCKETS, adminCopy, closeUnderageAccount, levelForAdmissionYear, reviewVerification } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { useCampus } from "@/components/campus-context";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,9 @@ type Request = {
   created_at: string;
   profiles: {
     first_name: string | null;
+    campus_id: string | null;
+    /** The school the student chose (or the invite code put them at): shown next to the ID. */
+    campuses: { short_name: string } | null;
     year_level: string | null;
     courses: { name: string } | null;
     profile_private: { birth_date: string | null } | null;
@@ -50,6 +54,7 @@ function age(birth: string | null | undefined) {
 }
 
 export function VerificationQueue() {
+  const { campusId, loading: campusLoading } = useCampus();
   const [items, setItems] = useState<Request[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -75,20 +80,23 @@ export function VerificationQueue() {
     const { data, error } = await getSupabase()
       .from("verification_requests")
       .select(
-        "id, user_id, method, id_image_path, created_at, profiles(first_name, year_level, courses(name), profile_private(birth_date), profile_photos(storage_path, position))",
+        "id, user_id, method, id_image_path, created_at, profiles(first_name, campus_id, campuses(short_name), year_level, courses(name), profile_private(birth_date), profile_photos(storage_path, position))",
       )
       .eq("status", "pending")
       .order("created_at", { ascending: true }); // oldest first: fairest and keeps us inside the SLA
     if (error) return setError(error.message);
-    const rows = (data ?? []) as unknown as Request[];
+    const all = (data ?? []) as unknown as Request[];
+    // Follow the campus switcher (the database already hides other campuses from a moderator or verifier).
+    const rows = campusId ? all.filter((r) => r.profiles?.campus_id === campusId) : all;
     setItems(rows);
     setSelectedId((cur) => (cur && rows.some((r) => r.id === cur) ? cur : rows[0]?.id ?? null));
-  }, []);
+  }, [campusId]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
+    if (campusLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount and when the campus changes
     load();
-  }, [load]);
+  }, [load, campusLoading]);
 
   const selected = items?.find((r) => r.id === selectedId) ?? null;
 
@@ -128,7 +136,7 @@ export function VerificationQueue() {
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate text-sm font-bold">{r.profiles?.first_name ?? "No name yet"}</span>
                         <span className="text-xs opacity-75">
-                          {r.method === "student_id" ? "Student ID" : "School email"} · {h}h ago
+                          {r.method === "student_id" ? "Student ID" : "School email"} · {r.profiles?.campuses?.short_name ?? "No campus"} · {h}h ago
                         </span>
                       </span>
                       <Badge variant={late ? "high" : h >= SLA_HOURS - 6 ? "pending" : "default"}>
@@ -227,7 +235,7 @@ function ReviewPanel({
           <div>
             <h2 className="font-display text-2xl font-semibold text-indigo dark:text-ink">{p?.first_name ?? "No name yet"}</h2>
             <p className="text-sm text-muted">
-              Submitted {new Date(request.created_at).toLocaleString("en-NG")} · {request.method === "student_id" ? "Student ID upload" : "School email"}
+              Submitted {new Date(request.created_at).toLocaleString("en-NG")} · {request.method === "student_id" ? "Student ID upload" : "School email"} · {p?.campuses?.short_name ?? "No campus chosen"}
             </p>
           </div>
           <Badge variant="pending">Pending</Badge>

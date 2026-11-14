@@ -2,7 +2,9 @@
 // waitlist · Supabase Edge Function (Deno)
 //
 // The public door to the Kupeed waitlist. The landing page talks to this function, never to the database:
-//   POST { action: "join", email, year, is18, source, turnstile }   join (or re-send the confirmation email)
+//   GET  ?action=schools                                            the schools the form lists (live and upcoming campuses)
+//   POST { action: "join", email, year, school, schoolOther, is18, source, turnstile }   join (or re-send the confirmation email)
+//   POST { action: "apply", application: {...}, turnstile }          a campus ambassador's application
 //   POST { action: "confirm", token }                               the link in the confirmation email
 //   POST { action: "unsubscribe", token }                           the unsubscribe link (also the one-click header)
 //
@@ -10,6 +12,8 @@
 // calls the database function join_waitlist() as the service role (the database function is NOT callable by anyone else,
 // so the bot test can't be skipped), and, only if the database says to, sends the confirmation email with Resend.
 // It always answers "ok" for a valid request, whether or not the address was already on the list.
+// While confirmation emails are paused in the database (setting waitlist_emails_enabled = false) the sign-up is saved,
+// the database says "don't send", and the answer carries emails: false so the page says so.
 //
 // Deploy with "Verify JWT" switched OFF: it's a public endpoint, and the bot test plus the rate limits are the lock.
 // Secrets (Dashboard → Edge Functions → Secrets): see .env.example. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are automatic.
@@ -32,7 +36,7 @@ const CONSENT_VERSION = "1.0";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
@@ -118,11 +122,25 @@ async function sendConfirmation(to: string, confirmToken: string, unsubscribeTok
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+  if (req.method !== "POST" && req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
+  const url = new URL(req.url);
+  if (req.method === "GET" && url.searchParams.get("action") !== "schools") return json({ ok: false, error: "method_not_allowed" }, 405);
   if (!SUPABASE_URL || !SERVICE_KEY) return json({ ok: false, error: "unavailable" }, 500);
 
+  // The schools the form offers. Public information (campus names and whether they are open yet).
+  if (req.method === "GET") {
+    const { data, error } = await db.rpc("list_waitlist_schools");
+    if (error) {
+      console.error("waitlist: could not list schools", error.message);
+      return json({ ok: false, error: "unavailable" }, 500);
+    }
+    return new Response(JSON.stringify({ ok: true, schools: data ?? [] }), {
+      status: 200,
+      headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+    });
+  }
+
   // Mail programs' one-click unsubscribe: POST ?action=unsubscribe&token=… with a form body.
-  const url = new URL(req.url);
   let body: Record<string, unknown> = {};
   if ((req.headers.get("content-type") ?? "").includes("application/json")) {
     try {
@@ -149,6 +167,17 @@ Deno.serve(async (req) => {
       if (!(await turnstileOk(body.turnstile, ip))) return json({ ok: false, error: "bot_check" }, 400);
 
       const ipHash = ip ? await sha256Hex(`${HASH_SALT}:${ip}`) : null;
+
+      // The school: one of our campuses (by its slug) or "other" with a typed name.
+      let campusId: string | null = null;
+      let schoolOther: string | null = null;
+      if (body.school === "other") {
+        schoolOther = typeof body.schoolOther === "string" ? body.schoolOther : null;
+      } else if (typeof body.school === "string" && body.school) {
+        const { data: schools } = await db.rpc("list_waitlist_schools");
+        campusId = ((schools ?? []) as { id: string; slug: string }[]).find((s) => s.slug === body.school)?.id ?? null;
+      }
+
       const { data, error } = await db.rpc("join_waitlist", {
         p_email: typeof body.email === "string" ? body.email : "",
         p_year_level: typeof body.year === "string" ? body.year : "",
@@ -156,10 +185,12 @@ Deno.serve(async (req) => {
         p_source: typeof body.source === "string" ? body.source : null,
         p_ip_hash: ipHash,
         p_consent_version: CONSENT_VERSION,
+        p_campus: campusId,
+        p_school_other: schoolOther,
       });
       if (error) {
-        // The database writes these messages for people. Only these four are ever reported back.
-        const known = ["invalid_email", "invalid_year", "not_18", "rate_limited"];
+        // The database writes these messages for people. Only these are ever reported back.
+        const known = ["invalid_email", "invalid_year", "invalid_school", "not_18", "rate_limited"];
         if (error.hint && known.includes(error.hint)) return json({ ok: false, error: error.hint, message: error.message }, 400);
         throw new Error(error.message);
       }
@@ -168,6 +199,29 @@ Deno.serve(async (req) => {
         if (!sent) return json({ ok: false, error: "unavailable" }, 502);
       }
       // Same answer whether the address is new, already waiting, or already confirmed.
+      // emails: false means confirmation emails are paused, so the sign-up was saved without sending one.
+      return json({ ok: true, emails: data?.emails !== false });
+    }
+
+    if (action === "apply") {
+      const ip = clientIp(req);
+      if (!(await turnstileOk(body.turnstile, ip))) return json({ ok: false, error: "bot_check" }, 400);
+      const ipHash = ip ? await sha256Hex(`${HASH_SALT}:${ip}`) : null;
+      const a = (typeof body.application === "object" && body.application !== null ? body.application : {}) as Record<string, unknown>;
+      // Only these fields are passed on, whatever else was sent.
+      const keys = [
+        "contact_name", "contact_email", "contact_phone", "school_name", "short_name", "city", "email_domains", "halls",
+        "courses", "security_phone", "primary_color", "accent_color", "logo_url", "spot_ideas", "notes",
+      ];
+      const picked: Record<string, unknown> = {};
+      for (const k of keys) if (k in a) picked[k] = a[k];
+      const { error } = await db.rpc("submit_campus_application", { p_data: picked, p_ip_hash: ipHash });
+      if (error) {
+        if (error.hint === "invalid_input" || error.hint === "rate_limited") {
+          return json({ ok: false, error: error.hint, message: error.message }, 400);
+        }
+        throw new Error(error.message);
+      }
       return json({ ok: true });
     }
 

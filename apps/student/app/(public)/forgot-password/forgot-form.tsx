@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CODE_LENGTH, MIN_PASSWORD_LENGTH, copy } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { EMAILS_ENABLED } from "@/lib/features";
 import { Button, ErrorNote } from "@/components/ui";
 import { AuthPage, CodeField, EmailField, Heading, PasswordField, authErrorMessage } from "../auth-ui";
 
@@ -17,6 +18,28 @@ const c = copy.auth;
  */
 export function ForgotForm() {
   const router = useRouter();
+  if (!EMAILS_ENABLED) return <EmailsPaused />;
+  return <ForgotSteps router={router} />;
+}
+
+/** While emails are paused nothing can be sent, so there is nothing to reset with. Calm and short. */
+function EmailsPaused() {
+  const p = c.emailsPaused;
+  return (
+    <AuthPage backHref="/sign-in">
+      <div className="flex flex-1 flex-col gap-6">
+        <Heading title={p.title} body={p.body} />
+        <div className="mt-auto">
+          <Link href="/sign-in" className="inline-flex min-h-11 items-center font-bold text-coral-text underline underline-offset-4">
+            {p.back}
+          </Link>
+        </div>
+      </div>
+    </AuthPage>
+  );
+}
+
+function ForgotSteps({ router }: { router: ReturnType<typeof useRouter> }) {
   const [step, setStep] = useState<"email" | "reset">("email");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { adminCopy, type StaffRole } from "@campus/shared";
+import { adminCopy, adminSetStaffCampuses, type StaffRole } from "@campus/shared";
+import { useCampus } from "@/components/campus-context";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { Badge } from "@/components/ui/badge";
@@ -141,7 +142,61 @@ function MemberRow({
           </Button>
         )}
       </div>
+      {canEdit && member.role !== "admin" && <StaffCampuses userId={member.user_id} role={member.role} onResult={onResult} />}
     </Row>
+  );
+}
+
+/** Which campuses a moderator, safety lead, verifier or campus representative looks after. Admins see all of them. */
+function StaffCampuses({ userId, role, onResult }: { userId: string; role: StaffRole; onResult: Result }) {
+  const { campuses } = useCampus();
+  const k = adminCopy.campuses.team;
+  const [mine, setMine] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    getSupabase()
+      .from("staff_campuses")
+      .select("campus_id")
+      .eq("staff_id", userId)
+      .then(({ data }) => alive && setMine(((data ?? []) as { campus_id: string }[]).map((r) => r.campus_id)));
+    return () => {
+      alive = false;
+    };
+  }, [userId]);
+
+  if (!mine) return null;
+
+  async function save(next: string[]) {
+    setBusy(true);
+    try {
+      await adminSetStaffCampuses(getSupabase(), userId, next);
+      setMine(next);
+      await onResult(k.saved, null);
+    } catch (e) {
+      await onResult(null, (e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <fieldset className="flex flex-col gap-2" disabled={busy}>
+      <legend className="text-sm font-semibold">{k.title}</legend>
+      {mine.length === 0 && <p className="text-xs text-muted">{role === "campus_rep" ? adminCopy.campuses.team.empty : k.empty}</p>}
+      <div className="flex flex-wrap gap-4">
+        {campuses.map((x) => (
+          <Checkbox
+            key={x.id}
+            checked={mine.includes(x.id)}
+            onChange={(on) => save(on ? [...mine, x.id] : mine.filter((id) => id !== x.id))}
+          >
+            {x.short_name}
+          </Checkbox>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 

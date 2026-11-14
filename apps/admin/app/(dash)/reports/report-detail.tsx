@@ -102,6 +102,8 @@ export function ReportDetailPanel({ report, onChanged }: { report: ReportRow; on
           <div className="flex flex-wrap gap-2">
             <Badge variant={SEVERITY_VARIANT[report.severity]}>{c.severity[report.severity]}</Badge>
             <Badge variant={STATUS_VARIANT[report.status]}>{c.status[report.status]}</Badge>
+            {report.escalated_at && <Badge variant="verified">{adminCopy.escalate.badge}</Badge>}
+            {report.campus && <span className="text-xs font-semibold text-muted">{report.campus}</span>}
           </div>
         </header>
 

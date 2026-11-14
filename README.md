@@ -184,3 +184,31 @@ select vault.update_secret((select id from vault.secrets where name = 'email_has
 then rebuild what can be rebuilt using section 3 ("Re-key what already exists") of `supabase/migrations/20261123000000_data_protection.sql` as a model.
 
 **The other keys:** if the service_role or publishable key leaks, roll it in Supabase → Project Settings → API, then redeploy every Edge Function and Vercel project. Rotate the Turnstile secret and the Resend key in their own dashboards and update the Supabase secrets.
+
+## Campuses, campus representatives and invite codes
+
+Kupeed runs school by school. Each school is a **campus** with a status: *requested* and *setting up* (nobody can sign up; they use the waitlist), *pre-launch* (invite codes work, students finish their profiles and stay hidden), *live*, or *paused* (everyone there is hidden and chats are on hold, with a calm notice). Run these four migrations in order after the earlier ones, then check with `supabase/launch_check.sql`:
+
+1. `20261125000000_multi_campus_enums.sql` (run on its own first: it adds two enum values)
+2. `20261125000001_multi_campus.sql`
+3. `20261125000002_campus_admin.sql`
+4. `20261125000003_waitlist_schools.sql`
+
+Run `supabase/seed.sql` only on a brand-new project (it now creates Nile as a live campus).
+
+**How students get in for now (no ID upload, no emailed code):**
+1. In Supabase → Authentication → Sign In / Providers → Email, switch **Confirm email** off. Sign-up then needs no emailed code.
+2. In the student app's Vercel project set `NEXT_PUBLIC_EMAILS_ENABLED=false` (password reset says it is paused) and `NEXT_PUBLIC_SITE_URL` to the marketing site, then redeploy.
+3. A student signs up with their email, a password and an **invite code** from their campus representative. The code puts them at that campus and marks them verified.
+
+**Adding a campus and its representative:**
+1. A would-be ambassador fills in `/ambassadors` on the website, or you add the campus yourself in Admin → Campuses.
+2. Admin → Campuses → Applications → **Create campus** (it starts as *Setting up*, with the halls and courses they listed). Fill in its details, courses and halls, then set it to *Pre-launch* or *Live*.
+3. Create the representative's login: Supabase → Authentication → Users → **Add user** (email and password, tick "Auto Confirm"; no email is sent). Then Admin → Settings → Team → add them by that email as a **Campus rep**, and tick their campus.
+4. They sign in to the admin dashboard and make invite codes under Campuses → Invite codes.
+
+A campus representative can edit their campus's details, halls, courses, spots, events and questions, make and revoke invite codes, see counts and a limited student view, and see their campus's reports (opening evidence is logged). They can assign a report to themselves, warn, dismiss or escalate; suspending, banning and removing photos are for the safety team. Ask each representative to use two-factor login and to agree to keep what they see confidential.
+
+**When you can send email again:** switch **Confirm email** back on, set `NEXT_PUBLIC_EMAILS_ENABLED=true`, and in Admin → Waitlist turn **confirmation emails** on. Waitlist sign-ups saved while it was paused stay as pending (they are not deleted).
+
+**Ambassador form and waitlist school list:** both talk to the `waitlist` Edge Function. Redeploy it (Verify JWT off), because it gained `GET ?action=schools` and `action: "apply"`.

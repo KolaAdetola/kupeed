@@ -9,6 +9,17 @@ export function CopyJson() {
   const json = JSON.stringify({
     submitting: f.submitting,
     errors: f.errors,
+    form: {
+      schoolPlaceholder: f.schoolPlaceholder,
+      schoolSoon: f.schoolSoon,
+      schoolOther: f.schoolOther,
+      success: f.success,
+      successHint: f.successHint,
+      successSaved: f.successSaved,
+      successSavedHint: f.successSavedHint,
+    },
+    // Shown if the list of schools can't be fetched: the form still works for the first campus.
+    fallbackSchools: [{ slug: "nile", short_name: "Nile", status: "live" }],
     confirm: landing.confirm,
     unsubscribe: landing.unsubscribe,
   }).replace(/</g, "\\u003c");
@@ -63,6 +74,22 @@ export function WaitlistForm() {
           </div>
         </div>
 
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="wl-school" className="text-xs font-bold text-indigo">
+            {f.school}
+          </label>
+          <select id="wl-school" name="school" required defaultValue="" className={field}>
+            <option value="">{f.schoolPlaceholder}</option>
+            <option value="other">{f.schoolOther}</option>
+          </select>
+        </div>
+        <div data-school-other hidden className="flex flex-col gap-1.5">
+          <label htmlFor="wl-school-other" className="text-xs font-bold text-indigo">
+            {f.schoolOtherLabel}
+          </label>
+          <input id="wl-school-other" name="schoolOther" type="text" maxLength={80} autoComplete="off" placeholder={f.schoolOtherPlaceholder} className={field} />
+        </div>
+
         <div className="flex flex-col gap-1">
           <label className="flex min-h-11 cursor-pointer items-start gap-3 text-sm text-ink">
             <input type="checkbox" name="is18" className="mt-0.5 size-6 shrink-0 accent-indigo" />
@@ -91,8 +118,8 @@ export function WaitlistForm() {
       </form>
 
       <div data-waitlist-success role="status" tabIndex={-1} hidden className="rounded-3xl bg-card p-6 shadow-lifted outline-none">
-        <p className="font-display text-2xl leading-tight font-bold text-indigo">{f.success}</p>
-        <p className="mt-2 text-sm text-muted">{f.successHint}</p>
+        <p data-success-title className="font-display text-2xl leading-tight font-bold text-indigo">{f.success}</p>
+        <p data-success-hint className="mt-2 text-sm text-muted">{f.successHint}</p>
       </div>
     </>
   );

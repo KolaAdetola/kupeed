@@ -68,6 +68,11 @@ export function OnboardingFlow() {
     try {
       const sb = getSupabase();
       const profile = await loadMyProfile(sb);
+      // No campus yet means no invite code was used: that happens on the verification screen, not here.
+      if (!profile.campusId) {
+        router.replace("/verify");
+        return;
+      }
       const catalog = await loadOnboardingCatalog(sb, profile.campusId);
       // If the limits can't be read, the date picker falls back to 18 and 35 and the database still decides.
       const rules = await getAgeRules(sb).catch(() => null);

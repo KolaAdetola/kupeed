@@ -10,7 +10,7 @@ export type VerificationStatus =
   | 'verified'
   | 'rejected'
   | 'reupload_requested';
-export type VerificationMethod = 'school_email' | 'student_id';
+export type VerificationMethod = 'school_email' | 'student_id' | 'invite';
 export type AccountStatus = 'active' | 'suspended' | 'banned';
 export type Intent = 'relationship' | 'getting_to_know' | 'friendship_first';
 export type Gender = 'woman' | 'man';
@@ -19,7 +19,8 @@ export type Decision = 'interested' | 'pass';
 export type ReportSource = 'profile' | 'chat';
 export type ReportStatus = 'open' | 'in_review' | 'resolved' | 'dismissed';
 export type Severity = 'low' | 'medium' | 'high';
-export type StaffRole = 'admin' | 'safety_lead' | 'moderator' | 'verifier';
+/** campus_rep: a campus representative, a limited admin for one school (see the multi-campus migrations). */
+export type StaffRole = 'admin' | 'safety_lead' | 'moderator' | 'verifier' | 'campus_rep';
 
 export interface Photo {
   path: string;
@@ -105,6 +106,9 @@ export interface MyVerification {
     reviewed_at: string | null;
   } | null;
   review_target_hours: number;
+  /** False while student-ID upload is switched off (invite codes verify instead). */
+  id_upload_enabled?: boolean;
+  campus?: { short_name: string; name: string; status: string } | null;
 }
 
 export type OnboardingResult =
@@ -204,6 +208,8 @@ export interface AdminUserRow {
   school_email: string | null;
   joined_at: string;
   last_active_at: string | null;
+  /** The short name of the student's campus. */
+  campus?: string | null;
 }
 
 /** admin_user_detail(). `profile` is the student's own card plus staff-only fields. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminCopy, adminWaitlistExport, adminWaitlistStats, waitlistCsv, type WaitlistStats } from "@campus/shared";
+import { adminCopy, adminSetWaitlistEmails, adminWaitlistExport, adminWaitlistStats, waitlistCsv, type WaitlistStats } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { PageHeader } from "@/components/page-header";
@@ -19,6 +19,7 @@ export function WaitlistView() {
   const [attempt, setAttempt] = useState(0);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [emailNote, setEmailNote] = useState<{ ok: boolean; text: string } | null>(null);
   const isAdmin = staff.role === "admin";
 
   useEffect(() => {
@@ -32,6 +33,20 @@ export function WaitlistView() {
       alive = false;
     };
   }, [isAdmin, attempt]);
+
+  async function toggleEmails(next: boolean) {
+    setBusy(true);
+    setEmailNote(null);
+    try {
+      await adminSetWaitlistEmails(getSupabase(), next);
+      setEmailNote({ ok: true, text: c.emails.changed });
+      setAttempt((n) => n + 1);
+    } catch {
+      setEmailNote({ ok: false, text: c.emails.failed });
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function download() {
     setBusy(true);
@@ -85,7 +100,7 @@ export function WaitlistView() {
           <ul className="grid gap-4 sm:grid-cols-3">
             {[
               { label: c.confirmed, n: stats.confirmed, hint: c.confirmedHint },
-              { label: c.pending, n: stats.pending, hint: c.pendingHint },
+              { label: c.pending, n: stats.pending, hint: stats.emails_enabled === false ? c.pendingHintPaused : c.pendingHint },
               { label: c.unsubscribed, n: stats.unsubscribed, hint: c.unsubscribedHint },
             ].map((t) => (
               <li key={t.label}>
@@ -99,6 +114,54 @@ export function WaitlistView() {
               </li>
             ))}
           </ul>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{c.emails.title}</CardTitle>
+              <p className="text-sm text-muted">{stats.emails_enabled === false ? c.emails.offBody : c.emails.onBody}</p>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <div>
+                <Button variant={stats.emails_enabled === false ? "default" : "outline"} disabled={busy} onClick={() => toggleEmails(stats.emails_enabled === false)}>
+                  {stats.emails_enabled === false ? c.emails.turnOn : c.emails.turnOff}
+                </Button>
+              </div>
+              {emailNote && (emailNote.ok ? <Message ok={emailNote.text} /> : <Message error={emailNote.text} />)}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>{c.bySchool.title}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {(stats.by_school ?? []).every((s) => s.total === 0) && (stats.other_schools ?? []).length === 0 ? (
+                <p className="text-sm text-muted">{c.bySchool.empty}</p>
+              ) : (
+                <ul className="flex flex-col gap-3">
+                  {(stats.by_school ?? []).map((s) => (
+                    <li key={s.campus_id} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="font-semibold">{s.school}</span>
+                      <span className="text-muted">
+                        {s.confirmed} {c.bySchool.confirmed} · {s.total} {c.bySchool.total}
+                      </span>
+                    </li>
+                  ))}
+                  {(stats.other_schools ?? []).length > 0 && (
+                    <>
+                      <li className="pt-2 text-xs font-bold tracking-wide text-muted uppercase">{c.bySchool.other}</li>
+                      {(stats.other_schools ?? []).map((s) => (
+                        <li key={s.school} className="flex items-baseline justify-between gap-3 text-sm">
+                          <span className="font-semibold capitalize">{s.school}</span>
+                          <span className="text-muted">{s.total} {c.bySchool.total}</span>
+                        </li>
+                      ))}
+                    </>
+                  )}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
           <div className="grid gap-5 lg:grid-cols-2">
             <Card>

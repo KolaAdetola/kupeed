@@ -30,7 +30,8 @@ export function UserActions({
 }) {
   const staff = useStaff();
   const senior = staff.role === "admin" || staff.role === "safety_lead";
-  const actions = AVAILABLE[status];
+  // A campus representative can leave a note or warn. Suspending and banning are the safety team's.
+  const actions = AVAILABLE[status].filter((a) => staff.role !== "campus_rep" || a === "note" || a === "warn");
 
   const [action, setAction] = useState<UserAction>("note");
   const [note, setNote] = useState("");

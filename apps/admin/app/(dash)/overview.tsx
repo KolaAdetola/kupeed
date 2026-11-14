@@ -5,12 +5,14 @@ import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Clock, Repeat } from "lucide-react";
 import { adminCopy, adminOverview, adminReach, type AdminOverview, type AdminReach } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
+import { useCampus } from "@/components/campus-context";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 export function Overview() {
+  const { campusId, campus, loading: campusLoading } = useCampus();
   const [data, setData] = useState<AdminOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,9 +20,14 @@ export function Overview() {
   const [reach, setReach] = useState<AdminReach | null | "unavailable">(null);
 
   useEffect(() => {
-    adminOverview(getSupabase(), 30).then(setData, (e: Error) => setError(e.message));
-    adminReach(getSupabase()).then(setReach, () => setReach("unavailable"));
-  }, []);
+    if (campusLoading) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- a new campus starts from a blank page
+    setData(null);
+    setReach(null);
+    setError(null);
+    adminOverview(getSupabase(), 30, campusId).then(setData, (e: Error) => setError(e.message));
+    adminReach(getSupabase(), campusId).then(setReach, () => setReach("unavailable"));
+  }, [campusId, campusLoading]);
 
   if (error) return <p role="alert" className="rounded-md bg-coral-tint p-4 font-semibold text-ink-fixed">{error}</p>;
   if (!data) return <p className="text-muted">Loading overview…</p>;
@@ -68,7 +75,7 @@ export function Overview() {
 
   return (
     <>
-      <PageHeader title="Overview" subtitle="Nile University of Nigeria · last 30 days" />
+      <PageHeader title="Overview" subtitle={`${campus ? campus.name : "All campuses"} · last 30 days`} />
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-4">
         {kpis.map((k) => (

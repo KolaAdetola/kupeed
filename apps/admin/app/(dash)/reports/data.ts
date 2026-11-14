@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ReportStatus, Severity } from "@campus/shared";
+import { adminListReports, adminReportContext, type ReportStatus, type Severity } from "@campus/shared";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -21,6 +21,10 @@ export type ReportRow = {
   resolved_at: string | null;
   resolution: string | null;
   created_at: string;
+  /** Set when someone handed the report to the safety team. */
+  escalated_at: string | null;
+  /** The short name of the campus the report belongs to. */
+  campus: string | null;
   category: { label: string; slug: string; page_on_call: boolean } | null;
   reporter: { first_name: string | null } | null;
   reported: { first_name: string | null } | null;
@@ -72,35 +76,18 @@ export type ReportDetail = {
   account: { account_status: "active" | "suspended" | "banned"; suspended_until: string | null } | null;
 };
 
-const OPEN: ReportStatus[] = ["open", "in_review"];
-const CLOSED: ReportStatus[] = ["resolved", "dismissed"];
-
-const REPORT_COLUMNS = `
-  id, ref, reporter_id, reported_id, source, severity, status, include_chat, also_block,
-  assigned_to, first_response_at, resolved_at, resolution, created_at,
-  category:report_categories(label, slug, page_on_call),
-  reporter:profiles!reporter_id(first_name),
-  reported:profiles!reported_id(first_name),
-  assignee:staff!assigned_to(display_name)
-`;
 
 function fail(error: { message: string } | null) {
   if (error) throw new Error(error.message);
 }
 
-/** Staff can read reports directly (row-level security). Most severe first, then oldest first. */
-export async function loadReports(sb: Client, tab: ReportTab): Promise<ReportRow[]> {
-  const q = sb
-    .from("reports")
-    .select(REPORT_COLUMNS)
-    .in("status", tab === "open" ? OPEN : CLOSED)
-    .limit(200);
-  const { data, error } =
-    tab === "open"
-      ? await q.order("severity", { ascending: false }).order("created_at", { ascending: true })
-      : await q.order("resolved_at", { ascending: false, nullsFirst: false });
-  fail(error);
-  return (data ?? []) as unknown as ReportRow[];
+/**
+ * The reports I may see, for the campus the screen is showing (null = all of mine). Most severe first, then oldest
+ * first. One function for every staff role: it leaves out any report you are part of, and never returns the
+ * encrypted text (that is get_report_evidence).
+ */
+export async function loadReports(sb: Client, tab: ReportTab, campusId: string | null): Promise<ReportRow[]> {
+  return (await adminListReports(sb, tab, campusId)) as ReportRow[];
 }
 
 /** Opens the locked evidence. Writes a "Viewed evidence" line to the audit log, so call it once per opening. */
@@ -117,38 +104,13 @@ export async function loadReportEvidence(sb: Client, reportId: string): Promise<
 }
 
 export async function loadReportDetail(sb: Client, r: ReportRow): Promise<ReportDetail> {
-  const reported = r.reported_id;
-  const [attachments, audit, prior, others, account] = await Promise.all([
-    sb.from("report_attachments").select("storage_path").eq("report_id", r.id),
-    sb
-      .from("moderation_actions")
-      .select("id, actor_name, action, note, ends_at, created_at")
-      .eq("report_id", r.id)
-      .order("created_at", { ascending: true }),
-    reported
-      ? sb
-          .from("moderation_actions")
-          .select("id, actor_name, action, note, ends_at, created_at")
-          .eq("target_user_id", reported)
-          .neq("report_id", r.id)
-          .order("created_at", { ascending: false })
-          .limit(5)
-      : Promise.resolve({ data: [], error: null }),
-    reported
-      ? sb.from("reports").select("id", { count: "exact", head: true }).eq("reported_id", reported).neq("id", r.id)
-      : Promise.resolve({ count: 0, error: null }),
-    reported
-      ? sb.from("profiles").select("account_status, suspended_until").eq("id", reported).maybeSingle()
-      : Promise.resolve({ data: null, error: null }),
-  ]);
-  for (const x of [attachments, audit, prior, others, account]) fail(x.error);
-
+  const ctx = await adminReportContext(sb, r.id);
   return {
-    attachments: ((attachments.data ?? []) as { storage_path: string }[]).map((a) => a.storage_path),
-    audit: (audit.data ?? []) as AuditEntry[],
-    priorActions: (prior.data ?? []) as AuditEntry[],
-    otherReports: others.count ?? 0,
-    account: (account.data ?? null) as ReportDetail["account"],
+    attachments: ctx.attachments,
+    audit: ctx.audit as AuditEntry[],
+    priorActions: ctx.priorActions as AuditEntry[],
+    otherReports: ctx.otherReports,
+    account: ctx.account,
   };
 }
 

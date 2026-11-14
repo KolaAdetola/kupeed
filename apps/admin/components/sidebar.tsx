@@ -2,28 +2,34 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BadgeCheck, BarChart3, Flag, LayoutGrid, LogOut, Mail, Settings, Users } from "lucide-react";
-import { APP_NAME } from "@campus/shared";
+import { BadgeCheck, BarChart3, Building2, Flag, LayoutGrid, LogOut, Mail, Settings, Users } from "lucide-react";
+import { APP_NAME, type StaffRole } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 
-const NAV = [
-  { href: "/", label: "Overview", icon: LayoutGrid },
-  { href: "/verification", label: "Verification", icon: BadgeCheck },
-  { href: "/reports", label: "Reports", icon: Flag },
-  { href: "/users", label: "Users", icon: Users },
-  { href: "/insights", label: "Safety insights", icon: BarChart3 },
+const ALL: StaffRole[] = ["admin", "safety_lead", "moderator", "verifier", "campus_rep"];
+const SAFETY_TEAM: StaffRole[] = ["admin", "safety_lead", "moderator", "verifier"];
+
+// Who sees what in the menu. The database decides what they can actually do; this only keeps the menu tidy.
+const NAV: { href: string; label: string; icon: typeof LayoutGrid; roles: StaffRole[]; needsIdChecks?: boolean }[] = [
+  { href: "/", label: "Overview", icon: LayoutGrid, roles: ALL },
+  // Student-ID checks are switched off for now (invite codes verify), so this only shows when they're on.
+  { href: "/verification", label: "Verification", icon: BadgeCheck, roles: SAFETY_TEAM, needsIdChecks: true },
+  { href: "/reports", label: "Reports", icon: Flag, roles: ["admin", "safety_lead", "moderator", "campus_rep"] },
+  { href: "/users", label: "Users", icon: Users, roles: ALL },
+  { href: "/insights", label: "Safety insights", icon: BarChart3, roles: SAFETY_TEAM },
+  { href: "/campuses", label: "Campuses", icon: Building2, roles: ["admin", "campus_rep"] },
   // The waitlist holds email addresses, so only admins see it in the menu (and the database only answers admins).
-  { href: "/waitlist", label: "Waitlist", icon: Mail, adminOnly: true },
-  { href: "/settings", label: "Settings", icon: Settings },
+  { href: "/waitlist", label: "Waitlist", icon: Mail, roles: ["admin"] },
+  { href: "/settings", label: "Settings", icon: Settings, roles: ALL },
 ];
 
-export function Sidebar({ name, role }: { name?: string; role?: string }) {
+export function Sidebar({ name, role, idChecks = false }: { name?: string; role?: string; idChecks?: boolean }) {
   const path = usePathname();
-  return <SidebarNav path={path} name={name} role={role} />;
+  return <SidebarNav path={path} name={name} role={role} idChecks={idChecks} />;
 }
 
-function SidebarNav({ path, name, role }: { path: string; name?: string; role?: string }) {
+function SidebarNav({ path, name, role, idChecks }: { path: string; name?: string; role?: string; idChecks: boolean }) {
   const router = useRouter();
   return (
     <aside className="flex flex-[1_1_240px] flex-col gap-5 bg-indigo px-4 py-6 text-cream lg:max-w-64">
@@ -32,7 +38,7 @@ function SidebarNav({ path, name, role }: { path: string; name?: string; role?: 
         <span className="rounded-md bg-indigo-soft px-1.5 py-0.5 text-[11px] font-bold">Admin</span>
       </div>
       <nav aria-label="Admin" className="flex flex-col gap-1">
-        {NAV.filter((item) => !item.adminOnly || role === "admin").map(({ href, label, icon: Icon }) => {
+        {NAV.filter((item) => item.roles.includes(role as StaffRole) && (!item.needsIdChecks || idChecks)).map(({ href, label, icon: Icon }) => {
           const active = href === "/" ? path === "/" : path.startsWith(href);
           return (
             <Link

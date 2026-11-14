@@ -231,6 +231,24 @@ export function FinalCta() {
   );
 }
 
+/** A quiet band for people who want Kupeed at a school that isn't on the list yet. */
+export function AmbassadorBand() {
+  const c = landing.ambassadorBand;
+  return (
+    <section className={`${wrap} pb-16`}>
+      <div className="flex flex-col items-start justify-between gap-4 rounded-3xl bg-card p-6 shadow-soft sm:flex-row sm:items-center sm:p-8">
+        <div className="flex flex-col gap-1">
+          <h2 className="font-display text-xl font-bold text-indigo">{c.title}</h2>
+          <p className="text-muted">{c.body}</p>
+        </div>
+        <a href="/ambassadors" className="inline-flex min-h-11 shrink-0 items-center font-bold text-coral-text underline underline-offset-4">
+          {c.button}
+        </a>
+      </div>
+    </section>
+  );
+}
+
 export function SiteFooter() {
   const f = landing.footer;
   const link = "inline-flex min-h-11 items-center text-sm font-semibold text-indigo underline-offset-4 hover:underline";
@@ -248,6 +266,9 @@ export function SiteFooter() {
             </a>
             <a href={LEGAL.guidelines} className={link}>
               {f.links.guidelines}
+            </a>
+            <a href="/ambassadors" className={link}>
+              {f.links.ambassadors}
             </a>
             {SOCIALS.instagram && (
               <a href={SOCIALS.instagram} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>

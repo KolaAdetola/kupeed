@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { adminSearchUsers, adminCopy, type Severity, type StaffRole } from "@campus/shared";
+import { adminCopy, adminListCampuses, adminSearchUsers, adminUpdateCampus, type CampusSettings, type Severity, type StaffRole } from "@campus/shared";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Client = SupabaseClient<any, any, any>;
@@ -55,8 +55,8 @@ export async function saveIdRequired(sb: Client, value: boolean, staffId: string
 export type YearOverview = { allowed: string[]; counts: Record<string, number>; waitlist: number };
 
 /** Staff-only function: which levels are open, how many students are at each, and how many asked to be told. */
-export async function loadYearOverview(sb: Client): Promise<YearOverview> {
-  const { data, error } = await sb.rpc("admin_year_overview");
+export async function loadYearOverview(sb: Client, campusId: string): Promise<YearOverview> {
+  const { data, error } = await sb.rpc("admin_year_overview", { p_campus: campusId });
   fail(error);
   return data as YearOverview;
 }
@@ -98,8 +98,8 @@ export async function loadYearRules(sb: Client): Promise<{ allowed: string[]; fl
 export type AdminSpot = { id: string; campus_id: string; name: string; description: string; tags: string[]; icon: string; sort: number; is_active: boolean; is_sponsored: boolean; deal: string | null };
 
 /** Staff read every spot, active or not. Students only ever see the active ones. */
-export async function loadSpots(sb: Client): Promise<AdminSpot[]> {
-  const { data, error } = await sb.from("meetup_spots").select("id, campus_id, name, description, tags, icon, sort, is_active, is_sponsored, deal").order("sort").order("name");
+export async function loadSpots(sb: Client, campusId: string): Promise<AdminSpot[]> {
+  const { data, error } = await sb.from("meetup_spots").select("id, campus_id, name, description, tags, icon, sort, is_active, is_sponsored, deal").eq("campus_id", campusId).order("sort").order("name");
   fail(error);
   return (data ?? []) as AdminSpot[];
 }
@@ -123,19 +123,20 @@ export type AdminEvent = {
 export type AdminPoll = { id: string; campus_id: string; title: string; options: string[]; closes_at: string; is_active: boolean };
 export type CampusCounts = { events: Record<string, number>; polls: Record<string, number[]> };
 
-export async function loadCampusRow(sb: Client): Promise<{ id: string; name: string; security_phone: string | null } | null> {
-  const { data, error } = await sb.from("campuses").select("id, name, security_phone").eq("is_active", true).order("name").limit(1);
+export async function loadCampusRow(sb: Client, campusId: string): Promise<{ id: string; name: string; security_phone: string | null } | null> {
+  const { data, error } = await sb.from("campuses").select("id, name, security_phone").eq("id", campusId).maybeSingle();
   fail(error);
-  return ((data ?? [])[0] as { id: string; name: string; security_phone: string | null }) ?? null;
+  return (data as { id: string; name: string; security_phone: string | null } | null) ?? null;
 }
+/** Through the campus function, so a campus representative can do it too (and the change is audited). */
 export async function saveSecurityPhone(sb: Client, campusId: string, phone: string | null) {
-  const { error } = await sb.from("campuses").update({ security_phone: phone }).eq("id", campusId);
-  fail(error);
+  await adminUpdateCampus(sb, campusId, { security_phone: phone });
 }
-export async function loadEvents(sb: Client): Promise<AdminEvent[]> {
+export async function loadEvents(sb: Client, campusId: string): Promise<AdminEvent[]> {
   const { data, error } = await sb
     .from("campus_events")
     .select("id, campus_id, title, description, venue, starts_at, ends_at, price_naira, capacity, stickers, status")
+    .eq("campus_id", campusId)
     .order("starts_at", { ascending: false });
   fail(error);
   return (data ?? []) as AdminEvent[];
@@ -148,10 +149,11 @@ export async function saveEvent(sb: Client, id: string, patch: Partial<Omit<Admi
   const { error } = await sb.from("campus_events").update(patch).eq("id", id);
   fail(error);
 }
-export async function loadPolls(sb: Client): Promise<AdminPoll[]> {
+export async function loadPolls(sb: Client, campusId: string): Promise<AdminPoll[]> {
   const { data, error } = await sb
     .from("social_polls")
     .select("id, campus_id, title, options, closes_at, is_active")
+    .eq("campus_id", campusId)
     .order("created_at", { ascending: false })
     .limit(5);
   fail(error);
@@ -166,8 +168,8 @@ export async function savePoll(sb: Client, id: string, patch: Partial<Pick<Admin
   fail(error);
 }
 /** Headcounts only. Nobody, staff included, can see who RSVPed or how anyone voted. */
-export async function loadCampusCounts(sb: Client): Promise<CampusCounts> {
-  const { data, error } = await sb.rpc("admin_campus_counts");
+export async function loadCampusCounts(sb: Client, campusId: string): Promise<CampusCounts> {
+  const { data, error } = await sb.rpc("admin_campus_counts", { p_campus: campusId });
   fail(error);
   return (data ?? { events: {}, polls: {} }) as CampusCounts;
 }
@@ -232,10 +234,14 @@ export async function loadAnnouncements(sb: Client): Promise<Announcement[]> {
   return (data ?? []) as unknown as Announcement[];
 }
 
+/** The campuses I can send an announcement to: the ones I can see. */
 export async function loadCampuses(sb: Client) {
-  const { data, error } = await sb.from("campuses").select("id, name").eq("is_active", true).order("name");
-  fail(error);
-  return (data ?? []) as { id: string; name: string }[];
+  return (await adminListCampuses(sb)).map((c) => ({ id: c.id, name: c.short_name }));
+}
+
+/** Which year levels are open at ONE campus. This is that campus's own rule; the app-wide rule is the fallback. */
+export async function saveCampusYearLevels(sb: Client, campusId: string, current: CampusSettings, levels: string[]) {
+  await adminUpdateCampus(sb, campusId, { settings: { ...current, allowed_year_levels: levels } });
 }
 
 export async function createAnnouncement(
