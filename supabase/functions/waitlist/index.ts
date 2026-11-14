@@ -7,6 +7,7 @@
 //   POST { action: "apply", application: {...}, turnstile }          a campus ambassador's application
 //   POST { action: "confirm", token }                               the link in the confirmation email
 //   POST { action: "unsubscribe", token }                           the unsubscribe link (also the one-click header)
+//   POST { action: "send_pending" }  (admin's sign-in token)        sends confirmations to sign-ups saved while emails were paused, 40 at a time
 //
 // What it does for "join": checks the Cloudflare Turnstile bot test, hashes the visitor's connection for rate limiting,
 // calls the database function join_waitlist() as the service role (the database function is NOT callable by anyone else,
@@ -29,6 +30,9 @@ const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 const FROM = Deno.env.get("WAITLIST_FROM") ?? "Kupeed <onboarding@resend.dev>";
 // Where the landing page lives: the confirm and unsubscribe pages are at {SITE_URL}/confirm and {SITE_URL}/unsubscribe.
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "http://localhost:3002").replace(/\/$/, "");
+// Where the student app lives (optional). The welcome email links to it; leave it unset to leave the link out.
+const APP_URL = (Deno.env.get("APP_URL") ?? "").replace(/\/$/, "");
+const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const HASH_SALT = Deno.env.get("WAITLIST_HASH_SALT") ?? SERVICE_KEY.slice(0, 24);
 // Keep in step with WAITLIST_CONSENT_VERSION in packages/shared/src/waitlist.ts.
 const CONSENT_VERSION = "1.0";
@@ -67,38 +71,87 @@ async function turnstileOk(token: unknown, ip: string): Promise<boolean> {
   }
 }
 
-function emailContent(confirmUrl: string, unsubscribeUrl: string) {
+const escapeHtml = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/** One look for every email: cream page, indigo text, a coral button. Colours are inline because mail programs ignore stylesheets. */
+function layout(title: string, paragraphs: string[], button: { label: string; url: string } | null, unsubscribeUrl: string, footnote: string) {
+  const paras = paragraphs
+    .map((p) => `<p style="font-size:16px;line-height:1.5;margin:0 0 16px">${p}</p>`)
+    .join("\n  ");
+  const btn = button
+    ? `<p style="margin:8px 0 24px"><a href="${button.url}" style="display:inline-block;background:#FF6B57;color:#1E1B4B;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:14px">${escapeHtml(button.label)}</a></p>`
+    : "";
+  return `<!doctype html><html><body style="margin:0;background:#FFF8F0;font-family:Arial,Helvetica,sans-serif;color:#1E1B4B">
+<div style="max-width:480px;margin:0 auto;padding:32px 24px">
+  <p style="font-size:22px;font-weight:700;margin:0 0 24px">kupeed</p>
+  <h1 style="font-size:22px;margin:0 0 16px">${escapeHtml(title)}</h1>
+  ${paras}
+  ${btn}
+  <p style="font-size:14px;line-height:1.5;color:#4b4a73;margin:0 0 24px">${escapeHtml(footnote)}</p>
+  <p style="font-size:12px;color:#6b6a8f;margin:0"><a href="${unsubscribeUrl}" style="color:#6b6a8f">Unsubscribe</a></p>
+</div></body></html>`;
+}
+
+/** The thank-you that also asks for the confirm tap. */
+function confirmationContent(confirmUrl: string, unsubscribeUrl: string) {
   const text = [
-    "Confirm your spot on the Kupeed waitlist",
+    "Thanks for joining the Kupeed waitlist",
     "",
-    "Thanks for joining. Please confirm your email so we can tell you when Kupeed opens:",
+    "You're almost on the list. Tap the link below to confirm your email, and we'll tell you the moment Kupeed opens at your school:",
     confirmUrl,
     "",
-    "If you didn't ask for this, you can ignore this email and we'll delete your sign-up.",
+    "Kupeed is for verified students only. No endless swiping, just a few thoughtful suggestions a day.",
+    "",
+    "If you didn't sign up, ignore this email and we'll delete your details.",
     "",
     `Unsubscribe: ${unsubscribeUrl}`,
   ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#FFF8F0;font-family:Arial,Helvetica,sans-serif;color:#1E1B4B">
-<div style="max-width:480px;margin:0 auto;padding:32px 24px">
-  <p style="font-size:22px;font-weight:700;margin:0 0 24px">kupeed</p>
-  <h1 style="font-size:22px;margin:0 0 12px">Confirm your spot on the waitlist</h1>
-  <p style="font-size:16px;line-height:1.5;margin:0 0 24px">Thanks for joining. Please confirm your email so we can tell you when Kupeed opens.</p>
-  <p style="margin:0 0 24px"><a href="${confirmUrl}" style="display:inline-block;background:#FF6B57;color:#1E1B4B;font-weight:700;text-decoration:none;padding:14px 24px;border-radius:14px">Confirm my spot</a></p>
-  <p style="font-size:14px;line-height:1.5;color:#4b4a73;margin:0 0 24px">If you didn't ask for this, ignore this email and we'll delete your sign-up.</p>
-  <p style="font-size:12px;color:#6b6a8f;margin:0"><a href="${unsubscribeUrl}" style="color:#6b6a8f">Unsubscribe</a></p>
-</div></body></html>`;
+  const html = layout(
+    "Thanks for joining the waitlist",
+    [
+      "You’re almost on the list. Tap below to confirm your email, and we’ll tell you the moment Kupeed opens at your school.",
+      "Kupeed is for verified students only. No endless swiping, just a few thoughtful suggestions a day.",
+    ],
+    { label: "Confirm my spot", url: confirmUrl },
+    unsubscribeUrl,
+    "If you didn’t sign up, ignore this email and we’ll delete your details.",
+  );
   return { text, html };
 }
 
-async function sendConfirmation(to: string, confirmToken: string, unsubscribeToken: string): Promise<boolean> {
+/** After confirming. Honest about whether their school is open: a link to the app only helps once it is. */
+function welcomeContent(school: string | null, schoolStatus: string | null, unsubscribeUrl: string) {
+  const where = school ? ` at ${school}` : "";
+  const live = schoolStatus === "live";
+  const lines: string[] = live
+    ? [`Good news: Kupeed is open${where}.`, "Sign up with your school email and you’re verified straight away."]
+    : [`We’ll email you the moment Kupeed opens${where}. Nothing else to do for now.`, "When it does, sign up with your school email and you’re verified straight away."];
+  const button = APP_URL ? { label: live ? "Open Kupeed" : "Kupeed", url: APP_URL } : null;
+  const text = [
+    "You're on the Kupeed waitlist",
+    "",
+    "Thank you for confirming.",
+    ...lines,
+    ...(APP_URL ? ["", `${live ? "Open Kupeed" : "You'll find the app here"}: ${APP_URL}`] : []),
+    "",
+    `Unsubscribe: ${unsubscribeUrl}`,
+  ].join("\n");
+  const html = layout(
+    "You’re on the list",
+    ["Thank you for confirming.", ...lines.map(escapeHtml)],
+    live ? button : null,
+    unsubscribeUrl,
+    APP_URL && !live ? `When it opens, you’ll find the app at ${APP_URL}.` : "You’re getting this because you joined the Kupeed waitlist.",
+  );
+  return { text, html };
+}
+
+async function sendMail(to: string, subject: string, content: { text: string; html: string }, unsubscribeToken: string): Promise<boolean> {
   if (!RESEND_API_KEY) {
-    console.error("waitlist: RESEND_API_KEY is not set, so no confirmation email was sent");
+    console.error("waitlist: RESEND_API_KEY is not set, so no email was sent");
     return false;
   }
-  const confirmUrl = `${SITE_URL}/confirm?token=${confirmToken}`;
-  const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${unsubscribeToken}`;
   const oneClick = `${SUPABASE_URL}/functions/v1/waitlist?action=unsubscribe&token=${unsubscribeToken}`;
-  const { text, html } = emailContent(confirmUrl, unsubscribeUrl);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -106,9 +159,9 @@ async function sendConfirmation(to: string, confirmToken: string, unsubscribeTok
       body: JSON.stringify({
         from: FROM,
         to: [to],
-        subject: "Confirm your spot on the Kupeed waitlist",
-        text,
-        html,
+        subject,
+        text: content.text,
+        html: content.html,
         headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }),
     });
@@ -118,6 +171,17 @@ async function sendConfirmation(to: string, confirmToken: string, unsubscribeTok
     console.error("waitlist: sending failed", (e as Error).message);
     return false;
   }
+}
+
+function sendConfirmation(to: string, confirmToken: string, unsubscribeToken: string): Promise<boolean> {
+  const confirmUrl = `${SITE_URL}/confirm?token=${confirmToken}`;
+  const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${unsubscribeToken}`;
+  return sendMail(to, "Thanks for joining Kupeed. Please confirm your spot", confirmationContent(confirmUrl, unsubscribeUrl), unsubscribeToken);
+}
+
+function sendWelcome(to: string, school: string | null, schoolStatus: string | null, unsubscribeToken: string): Promise<boolean> {
+  const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${unsubscribeToken}`;
+  return sendMail(to, "You’re on the Kupeed waitlist", welcomeContent(school, schoolStatus, unsubscribeUrl), unsubscribeToken);
 }
 
 Deno.serve(async (req) => {
@@ -156,8 +220,16 @@ Deno.serve(async (req) => {
   try {
     if (action === "confirm" || action === "unsubscribe") {
       const token = typeof body.token === "string" ? body.token : "";
-      const fn = action === "confirm" ? "confirm_waitlist" : "unsubscribe_waitlist";
-      const { data, error } = await db.rpc(fn, { p_token: token });
+      if (action === "confirm") {
+        const { data, error } = await db.rpc("confirm_waitlist_welcome", { p_token: token });
+        if (error) throw new Error(error.message);
+        // The welcome email is a bonus: if it can't be sent, the confirmation still stands.
+        if (data?.ok === true && data.welcome === true) {
+          await sendWelcome(data.email, data.school ?? null, data.school_status ?? null, data.unsubscribe_token);
+        }
+        return json({ ok: data?.ok === true });
+      }
+      const { data, error } = await db.rpc("unsubscribe_waitlist", { p_token: token });
       if (error) throw new Error(error.message);
       return json({ ok: data === true });
     }
@@ -203,6 +275,38 @@ Deno.serve(async (req) => {
       // Same answer whether the address is new, already waiting, or already confirmed.
       // emails: false means confirmation emails are paused, so the sign-up was saved without sending one.
       return json({ ok: true, emails: data?.emails !== false });
+    }
+
+    // An admin sends the confirmation to people who signed up while emails were paused. The caller must be a signed-in admin.
+    if (action === "send_pending") {
+      const auth = req.headers.get("authorization") ?? "";
+      if (!auth.toLowerCase().startsWith("bearer ") || !SUPABASE_ANON_KEY) return json({ ok: false, error: "forbidden" }, 403);
+      const asUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: { persistSession: false, autoRefreshToken: false },
+        global: { headers: { Authorization: auth } },
+      });
+      const { data: who } = await asUser.auth.getUser();
+      if (!who?.user) return json({ ok: false, error: "forbidden" }, 403);
+      // The database says whether this person is an admin: the function raises for anyone else.
+      const check = await asUser.rpc("admin_waitlist_unsent");
+      if (check.error) return json({ ok: false, error: "forbidden" }, 403);
+
+      const { data, error } = await db.rpc("waitlist_pending_batch", { p_actor: who.user.id, p_limit: 40 });
+      if (error) throw new Error(error.message);
+      if (data?.paused === true) return json({ ok: false, error: "paused" }, 409);
+      let sent = 0;
+      let failed = 0;
+      for (const r of (data?.rows ?? []) as { email: string; confirm_token: string; unsubscribe_token: string }[]) {
+        if (await sendConfirmation(r.email, r.confirm_token, r.unsubscribe_token)) {
+          sent++;
+        } else {
+          failed++;
+          // Put it back in the queue so the next press tries again.
+          await db.from("waitlist").update({ confirm_sent_at: null }).eq("email", r.email);
+        }
+        await new Promise((resolve) => setTimeout(resolve, 600)); // stay under Resend's 2-a-second limit
+      }
+      return json({ ok: true, sent, failed, remaining: (data?.remaining ?? 0) + failed });
     }
 
     if (action === "apply") {

@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { adminCopy, adminSetWaitlistEmails, adminWaitlistExport, adminWaitlistStats, waitlistCsv, type WaitlistStats } from "@campus/shared";
+import {
+  adminCopy,
+  adminSendPendingConfirmations,
+  adminSetWaitlistEmails,
+  adminWaitlistExport,
+  adminWaitlistStats,
+  adminWaitlistUnsent,
+  waitlistCsv,
+  type WaitlistStats,
+} from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { PageHeader } from "@/components/page-header";
@@ -20,6 +29,7 @@ export function WaitlistView() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
   const [emailNote, setEmailNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [unsent, setUnsent] = useState(0);
   const isAdmin = staff.role === "admin";
 
   useEffect(() => {
@@ -28,6 +38,10 @@ export function WaitlistView() {
     adminWaitlistStats(getSupabase()).then(
       (s) => alive && setStats(s),
       () => alive && setFailed(true),
+    );
+    adminWaitlistUnsent(getSupabase()).then(
+      (n) => alive && setUnsent(n),
+      () => {},
     );
     return () => {
       alive = false;
@@ -43,6 +57,20 @@ export function WaitlistView() {
       setAttempt((n) => n + 1);
     } catch {
       setEmailNote({ ok: false, text: c.emails.failed });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendPending() {
+    setBusy(true);
+    setEmailNote(null);
+    try {
+      const r = await adminSendPendingConfirmations(getSupabase());
+      setEmailNote({ ok: true, text: c.emails.sent(r.sent, r.failed, r.remaining) });
+      setAttempt((n) => n + 1);
+    } catch (e) {
+      setEmailNote({ ok: false, text: (e as Error).message === "paused" ? c.emails.sendPaused : c.emails.sendFailed });
     } finally {
       setBusy(false);
     }
@@ -126,6 +154,17 @@ export function WaitlistView() {
                   {stats.emails_enabled === false ? c.emails.turnOn : c.emails.turnOff}
                 </Button>
               </div>
+              {stats.emails_enabled !== false && unsent > 0 && (
+                <div className="flex flex-col gap-2 border-t border-line pt-3">
+                  <p className="text-sm font-semibold">{c.emails.sendTitle}</p>
+                  <p className="text-sm text-muted">{c.emails.sendBody(unsent)}</p>
+                  <div>
+                    <Button disabled={busy} onClick={sendPending}>
+                      {busy ? c.emails.sending : c.emails.sendButton(unsent)}
+                    </Button>
+                  </div>
+                </div>
+              )}
               {emailNote && (emailNote.ok ? <Message ok={emailNote.text} /> : <Message error={emailNote.text} />)}
             </CardContent>
           </Card>

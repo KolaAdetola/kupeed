@@ -1593,6 +1593,15 @@ export const adminCopy = {
       turnOff: 'Pause confirmation emails',
       changed: 'Saved.',
       failed: 'We couldn’t change that. Please try again.',
+      sendTitle: 'Send the waiting confirmations',
+      sendBody: (n: number) => `${n} ${n === 1 ? 'person signed' : 'people signed'} up while emails were paused and haven’t had their confirmation email. It goes out 40 at a time. Each person gets one email.`,
+      sendButton: (n: number) => `Send ${Math.min(n, 40)} confirmation ${Math.min(n, 40) === 1 ? 'email' : 'emails'}`,
+      sending: 'Sending…',
+      sent: (sent: number, failed: number, left: number) =>
+        `Sent ${sent}${failed ? `, ${failed} didn’t go through and will be tried again` : ''}.${left > 0 ? ` ${left} still waiting: press the button again.` : ' That’s everyone.'}`,
+      sendFailed: 'We couldn’t send them just now. Please try again in a minute.',
+      sendPaused: 'Turn confirmation emails on first.',
+      none: 'Nobody is waiting for a confirmation email.',
     },
     perDay: { title: 'Sign-ups per day', sub: 'The last 30 days', total: (n: number) => `${n} in the last 30 days`, empty: 'No sign-ups in the last 30 days.' },
     export: {

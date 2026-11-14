@@ -33,6 +33,36 @@ async function call<T>(sb: Client, fn: string): Promise<T> {
   return data as T;
 }
 
+/** How many sign-ups (saved while emails were paused) have never been sent a confirmation. Admins only. */
+export const adminWaitlistUnsent = async (sb: Client) => Number((await call<number | null>(sb, 'admin_waitlist_unsent')) ?? 0);
+
+export interface SendPendingResult {
+  sent: number;
+  failed: number;
+  remaining: number;
+}
+
+/**
+ * Sends the confirmation email to the next 40 people who signed up while emails were paused. It goes through the `waitlist` Edge
+ * Function (which holds the email key) with the admin's sign-in; the database checks they are an admin. Needs migration 20261126000001.
+ * Throws `paused` when confirmation emails are switched off.
+ */
+export async function adminSendPendingConfirmations(sb: Client): Promise<SendPendingResult> {
+  const { data, error } = await sb.functions.invoke('waitlist', { body: { action: 'send_pending' } });
+  if (error) {
+    let reason = 'failed';
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.error === 'paused') reason = 'paused';
+    } catch {
+      // not JSON: a plain failure
+    }
+    throw new Error(reason);
+  }
+  if (!data?.ok) throw new Error('failed');
+  return { sent: data.sent ?? 0, failed: data.failed ?? 0, remaining: data.remaining ?? 0 };
+}
+
 export const adminWaitlistStats = (sb: Client) => call<WaitlistStats>(sb, 'admin_waitlist_stats');
 
 /** Every call is written to the audit log (who, and how many emails). */
