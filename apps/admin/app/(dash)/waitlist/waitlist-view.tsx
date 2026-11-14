@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Message } from "../settings/section-ui";
+import { CampaignsPanel } from "./campaigns-panel";
 
 const c = adminCopy.waitlist;
 
@@ -168,6 +169,8 @@ export function WaitlistView() {
               {emailNote && (emailNote.ok ? <Message ok={emailNote.text} /> : <Message error={emailNote.text} />)}
             </CardContent>
           </Card>
+
+          <CampaignsPanel stats={stats} />
 
           <Card>
             <CardHeader>

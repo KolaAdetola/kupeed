@@ -63,6 +63,84 @@ export async function adminSendPendingConfirmations(sb: Client): Promise<SendPen
   return { sent: data.sent ?? 0, failed: data.failed ?? 0, remaining: data.remaining ?? 0 };
 }
 
+// ---- Customised emails to the waitlist (needs migration 20261126000002_waitlist_campaigns.sql) ----
+
+export interface CampaignAudience {
+  /** One school (a campus id), or leave out for everyone. */
+  campus_id?: string;
+  /** Year levels, or leave out / empty for all. */
+  year_levels?: string[];
+}
+
+export interface CampaignDraft {
+  subject: string;
+  body: string;
+  buttonLabel: string;
+  buttonUrl: string;
+}
+
+export interface CampaignSummary {
+  id: string;
+  subject: string;
+  created_at: string;
+  created_by_name: string;
+  recipients_total: number;
+  audience: CampaignAudience;
+  sent: number;
+  queued: number;
+  failed: number;
+  skipped: number;
+}
+
+export const adminWaitlistAudienceCount = async (sb: Client, audience: CampaignAudience) => {
+  const { data, error } = await sb.rpc('admin_waitlist_audience_count', { p_audience: audience });
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+  return Number(data ?? 0);
+};
+
+/** Takes a snapshot of who the email is for and returns the campaign id. Nothing is sent yet. */
+export async function adminCreateCampaign(sb: Client, d: CampaignDraft, audience: CampaignAudience): Promise<string> {
+  const { data, error } = await sb.rpc('admin_waitlist_campaign_create', {
+    p_subject: d.subject,
+    p_body: d.body,
+    p_button_label: d.buttonLabel.trim() || null,
+    p_button_url: d.buttonUrl.trim() || null,
+    p_audience: audience,
+  });
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+  return data as string;
+}
+
+export const adminCampaigns = async (sb: Client) => (await call<CampaignSummary[] | null>(sb, 'admin_waitlist_campaign_list')) ?? [];
+
+export async function adminRetryCampaign(sb: Client, id: string): Promise<number> {
+  const { data, error } = await sb.rpc('admin_waitlist_campaign_retry', { p_campaign: id });
+  if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
+  return Number(data ?? 0);
+}
+
+/** Sends the draft to the signed-in admin's own address with sample values. */
+export async function adminSendCampaignTest(sb: Client, d: CampaignDraft): Promise<void> {
+  const { data, error } = await sb.functions.invoke('waitlist', {
+    body: { action: 'campaign_test', subject: d.subject, body: d.body, buttonLabel: d.buttonLabel, buttonUrl: d.buttonUrl },
+  });
+  if (error || !data?.ok) throw new Error('failed');
+}
+
+export interface CampaignBatchResult {
+  sent: number;
+  failed: number;
+  remaining: number;
+  failed_total: number;
+}
+
+/** Sends the next 40 people of a campaign. Call again until `remaining` is 0. */
+export async function adminSendCampaignBatch(sb: Client, campaignId: string): Promise<CampaignBatchResult> {
+  const { data, error } = await sb.functions.invoke('waitlist', { body: { action: 'campaign_send', campaign_id: campaignId } });
+  if (error || !data?.ok) throw new Error('failed');
+  return data as CampaignBatchResult;
+}
+
 export const adminWaitlistStats = (sb: Client) => call<WaitlistStats>(sb, 'admin_waitlist_stats');
 
 /** Every call is written to the audit log (who, and how many emails). */

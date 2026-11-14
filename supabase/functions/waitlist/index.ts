@@ -7,6 +7,7 @@
 //   POST { action: "apply", application: {...}, turnstile }          a campus ambassador's application
 //   POST { action: "confirm", token }                               the link in the confirmation email
 //   POST { action: "unsubscribe", token }                           the unsubscribe link (also the one-click header)
+//   POST { action: "campaign_test" | "campaign_send", ... }          (admin's sign-in token) a customised email to the waitlist: a test to yourself, then batches of 40
 //   POST { action: "send_pending" }  (admin's sign-in token)        sends confirmations to sign-ups saved while emails were paused, 40 at a time
 //
 // What it does for "join": checks the Cloudflare Turnstile bot test, hashes the visitor's connection for rate limiting,
@@ -184,6 +185,41 @@ function sendWelcome(to: string, school: string | null, schoolStatus: string | n
   return sendMail(to, "You’re on the Kupeed waitlist", welcomeContent(school, schoolStatus, unsubscribeUrl), unsubscribeToken);
 }
 
+/** Fills {school} and {year} in a campaign. Whatever the admin typed is escaped later, so a school name can't inject markup. */
+function fill(template: string, school: string | null, year: string | null): string {
+  return template.replaceAll("{school}", school ?? "your school").replaceAll("{year}", year ?? "");
+}
+
+function campaignContent(body: string, button: { label: string; url: string } | null, unsubscribeUrl: string, title: string) {
+  const paragraphs = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const text = [title, "", ...paragraphs.flatMap((p) => [p, ""]), ...(button ? [`${button.label}: ${button.url}`, ""] : []), `Unsubscribe: ${unsubscribeUrl}`].join("\n");
+  const html = layout(
+    title,
+    paragraphs.map((p) => escapeHtml(p).replace(/\n/g, "<br>")),
+    button ? { label: button.label, url: escapeHtml(button.url) } : null,
+    unsubscribeUrl,
+    "You’re getting this because you joined the Kupeed waitlist.",
+  );
+  return { text, html };
+}
+
+const HTTPS_URL = /^https:\/\/[^\s<>"]{3,250}$/;
+
+/** The signed-in admin who called, or null. The database says whether they are an admin (admin_waitlist_unsent raises for anyone else). */
+async function adminFrom(req: Request): Promise<{ id: string; email: string | null } | null> {
+  const auth = req.headers.get("authorization") ?? "";
+  if (!auth.toLowerCase().startsWith("bearer ") || !SUPABASE_ANON_KEY) return null;
+  const asUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: auth } },
+  });
+  const { data: who } = await asUser.auth.getUser();
+  if (!who?.user) return null;
+  const check = await asUser.rpc("admin_waitlist_unsent");
+  if (check.error) return null;
+  return { id: who.user.id, email: who.user.email ?? null };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST" && req.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
@@ -279,19 +315,10 @@ Deno.serve(async (req) => {
 
     // An admin sends the confirmation to people who signed up while emails were paused. The caller must be a signed-in admin.
     if (action === "send_pending") {
-      const auth = req.headers.get("authorization") ?? "";
-      if (!auth.toLowerCase().startsWith("bearer ") || !SUPABASE_ANON_KEY) return json({ ok: false, error: "forbidden" }, 403);
-      const asUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-        auth: { persistSession: false, autoRefreshToken: false },
-        global: { headers: { Authorization: auth } },
-      });
-      const { data: who } = await asUser.auth.getUser();
-      if (!who?.user) return json({ ok: false, error: "forbidden" }, 403);
-      // The database says whether this person is an admin: the function raises for anyone else.
-      const check = await asUser.rpc("admin_waitlist_unsent");
-      if (check.error) return json({ ok: false, error: "forbidden" }, 403);
+      const admin = await adminFrom(req);
+      if (!admin) return json({ ok: false, error: "forbidden" }, 403);
 
-      const { data, error } = await db.rpc("waitlist_pending_batch", { p_actor: who.user.id, p_limit: 40 });
+      const { data, error } = await db.rpc("waitlist_pending_batch", { p_actor: admin.id, p_limit: 40 });
       if (error) throw new Error(error.message);
       if (data?.paused === true) return json({ ok: false, error: "paused" }, 409);
       let sent = 0;
@@ -307,6 +334,44 @@ Deno.serve(async (req) => {
         await new Promise((resolve) => setTimeout(resolve, 600)); // stay under Resend's 2-a-second limit
       }
       return json({ ok: true, sent, failed, remaining: (data?.remaining ?? 0) + failed });
+    }
+
+    // A draft campaign sent to the admin's own address, with sample values, so they can see it before it goes to anyone.
+    if (action === "campaign_test") {
+      const admin = await adminFrom(req);
+      if (!admin || !admin.email) return json({ ok: false, error: "forbidden" }, 403);
+      const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+      const text = typeof body.body === "string" ? body.body.trim() : "";
+      const label = typeof body.buttonLabel === "string" ? body.buttonLabel.trim() : "";
+      const link = typeof body.buttonUrl === "string" ? body.buttonUrl.trim() : "";
+      if (subject.length < 3 || subject.length > 120 || text.length < 10 || text.length > 5000) return json({ ok: false, error: "invalid_input" }, 400);
+      if ((label === "") !== (link === "") || (link !== "" && (!HTTPS_URL.test(link) || label.length > 40))) return json({ ok: false, error: "invalid_input" }, 400);
+      const content = campaignContent(fill(text, "Nile", "300L"), link ? { label, url: link } : null, `${SITE_URL}/unsubscribe`, fill(subject, "Nile", "300L"));
+      const ok = await sendMail(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test");
+      return ok ? json({ ok: true }) : json({ ok: false, error: "unavailable" }, 502);
+    }
+
+    // The next 40 people of a campaign. The page calls this until nothing is left.
+    if (action === "campaign_send") {
+      const admin = await adminFrom(req);
+      if (!admin) return json({ ok: false, error: "forbidden" }, 403);
+      const campaign = typeof body.campaign_id === "string" ? body.campaign_id : "";
+      if (!/^[0-9a-f-]{36}$/.test(campaign)) return json({ ok: false, error: "bad_request" }, 400);
+      const { data, error } = await db.rpc("waitlist_campaign_batch", { p_actor: admin.id, p_campaign: campaign, p_limit: 40 });
+      if (error) throw new Error(error.message);
+      const button = data?.button_label && data?.button_url ? { label: data.button_label as string, url: data.button_url as string } : null;
+      let sent = 0;
+      const failedEmails: string[] = [];
+      for (const r of (data?.rows ?? []) as { email: string; unsubscribe_token: string; year: string; school: string | null }[]) {
+        const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${r.unsubscribe_token}`;
+        const title = fill(data.subject as string, r.school, r.year);
+        const content = campaignContent(fill(data.body as string, r.school, r.year), button, unsubscribeUrl, title);
+        if (await sendMail(r.email, title, content, r.unsubscribe_token)) sent++;
+        else failedEmails.push(r.email);
+        await new Promise((resolve) => setTimeout(resolve, 600)); // stay under Resend's 2-a-second limit
+      }
+      if (failedEmails.length > 0) await db.rpc("waitlist_campaign_mark_failed", { p_campaign: campaign, p_emails: failedEmails });
+      return json({ ok: true, sent, failed: failedEmails.length, remaining: data?.remaining ?? 0, failed_total: (data?.failed ?? 0) + failedEmails.length });
     }
 
     if (action === "apply") {
