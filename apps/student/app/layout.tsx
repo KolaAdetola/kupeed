@@ -3,6 +3,7 @@ import { Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import { APP_NAME } from "@campus/shared";
 import { MotionProvider } from "@/components/motion-provider";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 
 const fredoka = Fredoka({
@@ -42,6 +43,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-surface text-ink">
         <MotionProvider>{children}</MotionProvider>
         <ServiceWorkerRegister />
+        <Analytics />
       </body>
     </html>
   );
