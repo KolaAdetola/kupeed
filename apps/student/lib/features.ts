@@ -18,4 +18,6 @@ export const INVITE_CODES_ENABLED = process.env.NEXT_PUBLIC_INVITE_CODES_ENABLED
 export const INVITE_PROBLEM_KEY = "kupeed-invite-problem";
 
 /** The marketing site, for "join the waitlist" links. Empty hides the link. */
+/** The app's own public address (your domain), used in links people share. Falls back to the address being visited. */
+export const appOrigin = () => (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "") || window.location.origin;
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, "");

@@ -7,6 +7,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { useToast } from "@/components/toast";
 import { Button, ErrorNote } from "@/components/ui";
+import { appOrigin } from "@/lib/features";
 import { HandleField, type HandleState } from "./handle-field";
 import { QrCode } from "./qr-code";
 
@@ -27,7 +28,7 @@ export function HandleCard({ userId, firstName }: { userId: string; firstName: s
   useEffect(load, [load]);
 
   if (!mine) return null;
-  const link = mine.handle ? handleLink(window.location.origin, mine.handle) : "";
+  const link = mine.handle ? handleLink(appOrigin(), mine.handle) : "";
 
   async function copyLink() {
     try {

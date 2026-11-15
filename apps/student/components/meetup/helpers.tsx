@@ -1,6 +1,7 @@
 import { BookOpen, Building2, Coffee, MapPin, Sun, TreeDeciduous, Users, Utensils, type LucideIcon } from "lucide-react";
 import { RpcError, copy, createPlanShare, planShareUrl, type SpotIcon } from "@campus/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { appOrigin } from "@/lib/features";
 
 const ICONS: Record<SpotIcon, LucideIcon> = {
   "map-pin": MapPin,
@@ -42,7 +43,7 @@ export async function sharePlanWithFriend(
   text: string,
 ): Promise<"shared" | "copied" | "cancelled"> {
   const token = await createPlanShare(sb, plan.id);
-  const url = planShareUrl(window.location.origin, token);
+  const url = planShareUrl(appOrigin(), token);
   if (typeof navigator.share === "function") {
     try {
       await navigator.share({ title: copy.meetup.shareTitle, text, url });
