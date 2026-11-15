@@ -20,3 +20,5 @@ export * from './safety';
 export * from './push';
 export * from './auth';
 export * from './handle';
+export * from './photo-frames';
+export * from './photo-crop';

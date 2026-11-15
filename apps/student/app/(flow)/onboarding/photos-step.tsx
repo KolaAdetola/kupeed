@@ -1,11 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
-import { MAX_PHOTOS, MIN_PHOTOS, addPhoto, copy, removePhoto, type MyPhoto } from "@campus/shared";
+import { Pencil, Plus, X } from "lucide-react";
+import { BUCKETS, MAX_PHOTOS, MIN_PHOTOS, PHOTO_FRAMES, addPhoto, copy, removePhoto, replacePhoto, type CroppedUpload, type MyPhoto } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { ErrorNote, cx } from "@/components/ui";
+import { PhotoCropper } from "@/components/photo-crop/photo-cropper";
 import { StepHeading } from "./fields";
 
 const c = copy.onboarding.photos;
@@ -26,28 +27,73 @@ export function PhotosStep({
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const urls = useSignedUrls(photos.map((p) => p.thumb ?? p.path));
+  // The grid shows the whole 4:5 photo, so it loads the full image (the stored thumbnail is the square avatar).
+  const urls = useSignedUrls(photos.map((p) => p.path));
+  // What the cropper is open on: the files still waiting to be cropped, and the photo being adjusted (if any).
+  const [queue, setQueue] = useState<File[]>([]);
+  const [adjusting, setAdjusting] = useState<{ photo: MyPhoto; blob: Blob } | null>(null);
+  // "Choose another" from inside the cropper swaps the file being cropped; `gen` makes the cropper start fresh on it.
+  const swapping = useRef(false);
+  const [gen, setGen] = useState(0);
 
   const sorted = [...photos].sort((a, b) => a.position - b.position);
 
-  async function add(files: FileList | null) {
+  /** Picked files wait in a queue and each one goes through the crop screen before anything is uploaded. */
+  function pick(files: FileList | null) {
     if (!files?.length) return;
+    setError(null);
+    const picked = Array.from(files);
+    if (swapping.current) {
+      swapping.current = false;
+      setGen((g) => g + 1);
+      if (adjusting) setAdjusting({ photo: adjusting.photo, blob: picked[0] });
+      else setQueue((q) => [picked[0], ...q.slice(1)]);
+    } else {
+      setQueue(picked.slice(0, MAX_PHOTOS - sorted.length));
+    }
+    if (fileRef.current) fileRef.current.value = "";
+  }
+
+  async function useCropped(upload: CroppedUpload) {
     setBusy(true);
     setError(null);
-    let current = sorted;
     try {
-      for (const file of Array.from(files).slice(0, MAX_PHOTOS - current.length)) {
-        const photo = await addPhoto(getSupabase(), userId, file, current.length);
-        current = [...current, photo];
-        onChange(current);
+      if (adjusting) {
+        const fresh = await replacePhoto(getSupabase(), userId, adjusting.photo, upload);
+        onChange(sorted.map((p) => (p.id === fresh.id ? fresh : p)));
+        setAdjusting(null);
+      } else {
+        const photo = await addPhoto(getSupabase(), userId, upload, sorted.length);
+        onChange([...sorted, photo]);
+        setQueue((q) => q.slice(1));
       }
     } catch {
       setError(c.failed);
+      setQueue([]);
+      setAdjusting(null);
     } finally {
+      swapping.current = false;
       setBusy(false);
-      if (fileRef.current) fileRef.current.value = "";
     }
   }
+
+  /** "Adjust": open the cropper on the photo as it is now. Saving uploads a new file and replaces the old one. */
+  async function adjust(photo: MyPhoto) {
+    setBusy(true);
+    setError(null);
+    try {
+      const { data, error: e } = await getSupabase().storage.from(BUCKETS.photos).download(photo.path);
+      if (e || !data) throw e ?? new Error("download");
+      setAdjusting({ photo, blob: data });
+    } catch {
+      setError(copy.photoCrop.adjustFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const cropping = adjusting ? adjusting.blob : (queue[0] ?? null);
+  const croppingPosition = adjusting ? adjusting.photo.position : sorted.length;
 
   async function remove(photo: MyPhoto) {
     setBusy(true);
@@ -74,14 +120,14 @@ export function PhotosStep({
         multiple
         className="sr-only"
         aria-label={c.add}
-        onChange={(e) => add(e.target.files)}
+        onChange={(e) => pick(e.target.files)}
       />
 
       <ul className="grid grid-cols-3 gap-3">
         {sorted.map((p) => {
-          const src = urls[p.thumb ?? p.path];
+          const src = urls[p.path];
           return (
-            <li key={p.id} className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-sunk shadow-soft">
+            <li key={p.id} style={{ aspectRatio: PHOTO_FRAMES.photo.css }} className="relative overflow-hidden rounded-2xl bg-sunk shadow-soft">
               {src && (
                 // Signed URLs change hourly, so plain <img> beats the image optimiser here.
                 // eslint-disable-next-line @next/next/no-img-element
@@ -92,6 +138,15 @@ export function PhotosStep({
                   {c.main}
                 </span>
               )}
+              <button
+                type="button"
+                aria-label={copy.photoCrop.adjustLabel(p.position + 1)}
+                disabled={busy}
+                onClick={() => adjust(p)}
+                className="absolute right-1.5 bottom-1.5 flex size-9 items-center justify-center rounded-full bg-indigo-deep/80 text-cream disabled:opacity-50"
+              >
+                <Pencil aria-hidden className="size-4" />
+              </button>
               <button
                 type="button"
                 aria-label={`${c.remove} ${p.position + 1}`}
@@ -110,8 +165,9 @@ export function PhotosStep({
               type="button"
               disabled={busy}
               onClick={() => fileRef.current?.click()}
+              style={{ aspectRatio: PHOTO_FRAMES.photo.css }}
               className={cx(
-                "flex aspect-[3/4] w-full flex-col items-center justify-center gap-1 rounded-2xl border-[2.5px] border-dashed border-[#c3bfe5] bg-card text-indigo dark:text-ink",
+                "flex w-full flex-col items-center justify-center gap-1 rounded-2xl border-[2.5px] border-dashed border-[#c3bfe5] bg-card text-indigo dark:text-ink",
                 busy && "opacity-60",
               )}
             >
@@ -127,6 +183,26 @@ export function PhotosStep({
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
       <p className="text-sm text-muted">{c.notes}</p>
+
+      {cropping && (
+        <PhotoCropper
+          key={`${gen}-${adjusting ? adjusting.photo.id : queue.length}`}
+          file={cropping}
+          kind="photo"
+          circle={croppingPosition === 0}
+          onUse={useCropped}
+          onChooseAnother={() => {
+            // Open the picker; the file chosen replaces this one. Closing the picker changes nothing.
+            swapping.current = true;
+            fileRef.current?.click();
+          }}
+          onCancel={() => {
+            swapping.current = false;
+            setAdjusting(null);
+            setQueue([]);
+          }}
+        />
+      )}
     </div>
   );
 }

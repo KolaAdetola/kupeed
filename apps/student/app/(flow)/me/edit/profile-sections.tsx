@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { Lock } from "lucide-react";
 import {
+  PHOTO_FRAMES,
   copy,
   genderLabels,
   intentLabels,
@@ -47,15 +48,15 @@ function Facts({ rows }: { rows: [string, ReactNode][] }) {
 
 function PhotosSummary({ profile }: { profile: MyProfile }) {
   const photos = [...profile.photos].sort((a, b) => a.position - b.position);
-  const urls = useSignedUrls(photos.map((p) => p.thumb ?? p.path));
+  const urls = useSignedUrls(photos.map((p) => p.path));
   if (photos.length === 0) return <p className="text-sm text-muted">{s.noPhotos}</p>;
   return (
     <div className="flex flex-col gap-2">
       <ul className="grid grid-cols-6 gap-2">
         {photos.map((p) => {
-          const src = urls[p.thumb ?? p.path];
+          const src = urls[p.path];
           return (
-            <li key={p.id} className="aspect-3/4 overflow-hidden rounded-xl bg-sunk">
+            <li key={p.id} style={{ aspectRatio: PHOTO_FRAMES.photo.css }} className="overflow-hidden rounded-xl bg-sunk">
               {src && (
                 // Signed URLs change hourly, so plain <img> beats the image optimiser here.
                 // eslint-disable-next-line @next/next/no-img-element

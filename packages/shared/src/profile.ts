@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { RpcError } from './rpc';
 import { setMyYearLevel } from './year';
 import { BUCKETS, compressImage, ownedPath } from './storage';
+import type { CroppedUpload } from './photo-crop';
 import { DEFAULT_BANNER, type Banner, type Gender, type Intent, type YearLevel } from './types';
 
 /**
@@ -276,10 +277,21 @@ export async function savePrompts(sb: Client, userId: string, prompts: MyPrompt[
 
 // ---- Photos -------------------------------------------------------------
 
-/** Compresses on the phone (full size + small thumbnail), uploads both, then records the photo. */
-export async function addPhoto(sb: Client, userId: string, file: File, position: number): Promise<MyPhoto> {
-  const full = await compressImage(file, { maxEdge: 1080, quality: 0.72 });
-  const thumb = await compressImage(file, { maxEdge: 320, quality: 0.7 });
+/** A picked file is compressed as before; an already-cropped photo (from the cropper) is used as it is. */
+async function toUpload(input: File | CroppedUpload) {
+  if (!(input instanceof Blob)) return { full: input.full, thumb: input.thumb ?? (await compressImage(input.full.blob, { maxEdge: 320, quality: 0.7 })) };
+  return {
+    full: await compressImage(input, { maxEdge: 1080, quality: 0.72 }),
+    thumb: await compressImage(input, { maxEdge: 320, quality: 0.7 }),
+  };
+}
+
+/**
+ * Uploads a photo (full size + small square thumbnail) and records it. Normally the input is the cropped result of the
+ * cropper; a plain File still works and is compressed as before. New photos are 'approved', the same as every other upload.
+ */
+export async function addPhoto(sb: Client, userId: string, input: File | CroppedUpload, position: number): Promise<MyPhoto> {
+  const { full, thumb } = await toUpload(input);
   const path = ownedPath(userId, full.ext);
   const thumbPath = ownedPath(userId, thumb.ext);
 
@@ -308,6 +320,38 @@ export async function addPhoto(sb: Client, userId: string, file: File, position:
     await bucket.remove([path, thumbPath]);
     throw new RpcError(error?.message ?? 'Could not save the photo', error?.code, error?.hint ?? undefined);
   }
+  return { id: data.id, path: data.storage_path, thumb: data.thumb_path, position: data.position };
+}
+
+/**
+ * Replaces a photo with a re-cropped one: uploads the new files, points the same row (same position) at them, then deletes
+ * the old files. The row keeps going through the same status rules as a new upload (the policy only lets a student write
+ * 'approved' and never touches a rejected photo). If anything fails before the row is updated, the new files are removed.
+ */
+export async function replacePhoto(sb: Client, userId: string, photo: MyPhoto, input: CroppedUpload): Promise<MyPhoto> {
+  const { full, thumb } = await toUpload(input);
+  const path = ownedPath(userId, full.ext);
+  const thumbPath = ownedPath(userId, thumb.ext);
+  const bucket = sb.storage.from(BUCKETS.photos);
+  const up1 = await bucket.upload(path, full.blob, { contentType: full.blob.type, upsert: false });
+  fail(up1.error as { message: string } | null);
+  const up2 = await bucket.upload(thumbPath, thumb.blob, { contentType: thumb.blob.type, upsert: false });
+  if (up2.error) {
+    await bucket.remove([path]);
+    fail(up2.error as { message: string });
+  }
+  const { data, error } = await sb
+    .from('profile_photos')
+    .update({ storage_path: path, thumb_path: thumbPath, width: full.width, height: full.height, status: 'approved' })
+    .eq('id', photo.id)
+    .select('id, storage_path, thumb_path, position')
+    .single();
+  if (error || !data) {
+    await bucket.remove([path, thumbPath]);
+    throw new RpcError(error?.message ?? 'Could not save the photo', error?.code, error?.hint ?? undefined);
+  }
+  // The row now points at the new files: the old ones can go.
+  await bucket.remove([photo.path, ...(photo.thumb ? [photo.thumb] : [])]).catch(() => {});
   return { id: data.id, path: data.storage_path, thumb: data.thumb_path, position: data.position };
 }
 
@@ -348,8 +392,8 @@ export async function saveBanner(sb: Client, userId: string, banner: Banner) {
  * Compresses a photo on the phone (about 1080px, like profile photos) and uploads it to
  * profile-photos/{uid}/banner-{id}.webp. The database only accepts that exact shape for a banner.
  */
-export async function uploadBannerPhoto(sb: Client, userId: string, file: File): Promise<string> {
-  const img = await compressImage(file, { maxEdge: 1080, quality: 0.72 });
+export async function uploadBannerPhoto(sb: Client, userId: string, input: File | CroppedUpload): Promise<string> {
+  const img = input instanceof Blob ? await compressImage(input, { maxEdge: 1080, quality: 0.72 }) : input.full;
   const path = `${userId}/banner-${crypto.randomUUID()}.${img.ext}`;
   const { error } = await sb.storage
     .from(BUCKETS.photos)
