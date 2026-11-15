@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { BadgeCheck, Sparkles } from "lucide-react";
-import { copy, friendlyError, getMyMatches, type MatchSummary } from "@campus/shared";
+import { AtSign, BadgeCheck, Search, Sparkles } from "lucide-react";
+import { copy, friendlyError, getMyConnectionRequests, getMyMatches, type ConnectionRequest, type MatchSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { requestSignedUrls } from "@/lib/use-signed-urls";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { MatchesSkeleton } from "@/components/skeletons";
 import { ErrorNote, cx } from "@/components/ui";
+import { FindSheet } from "@/components/handle/find-sheet";
+import { RequestsSection } from "@/components/handle/requests-section";
 
 function timeAgo(iso: string) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -22,8 +24,11 @@ function timeAgo(iso: string) {
 export function MatchesList() {
   const [matches, setMatches] = useState<MatchSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [requests, setRequests] = useState<ConnectionRequest[]>([]);
+  const [finding, setFinding] = useState(false);
+  const [query, setQuery] = useState("");
 
-  useEffect(() => {
+  const loadMatches = useCallback(() => {
     getMyMatches(getSupabase()).then(
       (list) => {
         // Start signing every visible thumbnail the moment the list arrives (one batch), before anything renders.
@@ -33,27 +38,82 @@ export function MatchesList() {
       (e) => setError(friendlyError(e)),
     );
   }, []);
+  const loadRequests = useCallback(() => {
+    // The inbox is an extra: if it can't load, the matches still show.
+    getMyConnectionRequests(getSupabase()).then(
+      (list) => {
+        requestSignedUrls(list.map((r) => r.photo?.thumb ?? r.photo?.path));
+        setRequests(list);
+      },
+      () => {},
+    );
+  }, []);
+
+  useEffect(() => {
+    loadMatches();
+    loadRequests();
+  }, [loadMatches, loadRequests]);
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!matches) return <MatchesSkeleton />;
 
-  const fresh = matches.filter((m) => m.is_new);
-  const chats = matches.filter((m) => !m.is_new);
-
-  if (matches.length === 0) {
-    return (
-      <div className="flex flex-col items-center gap-3 pt-10 text-center">
-        <Sparkles aria-hidden className="size-10 text-sunny-deep" />
-        <h2 className="font-display text-2xl font-bold">No matches yet</h2>
-        <p className="text-muted">When you and someone both say Interested, they&rsquo;ll show up here.</p>
-      </div>
-    );
-  }
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? matches.filter((m) => m.other.first_name.toLowerCase().includes(needle)) : matches;
+  const fresh = shown.filter((m) => m.is_new);
+  const chats = shown.filter((m) => !m.is_new);
 
   const avatar = (m: MatchSummary, size: string) => <ProfilePhoto photo={m.other.photos[0]} className={cx("rounded-full", size)} />;
 
+  const toolbar = (
+    <div className="flex flex-col gap-3">
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        onClick={() => setFinding(true)}
+        className="flex min-h-12 items-center justify-center gap-2 rounded-full bg-sunk px-5 font-bold ring-2 ring-outline"
+      >
+        <AtSign aria-hidden className="size-5" /> {copy.handle.find.open}
+      </button>
+      {matches.length > 0 && (
+        <label className="relative block">
+          <span className="sr-only">{copy.handle.search.label}</span>
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" />
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={copy.handle.search.placeholder}
+            maxLength={40}
+            autoComplete="off"
+            className="h-12 w-full rounded-full border-2 border-line bg-card pr-4 pl-11 text-base outline-none focus:border-indigo dark:focus:border-muted"
+          />
+        </label>
+      )}
+    </div>
+  );
+
   return (
     <div className="flex flex-col gap-6">
+      {toolbar}
+      <RequestsSection
+        requests={requests}
+        onChanged={() => {
+          loadRequests();
+          loadMatches();
+        }}
+      />
+      {matches.length === 0 && (
+        <div className="flex flex-col items-center gap-3 pt-6 text-center">
+          <Sparkles aria-hidden className="size-10 text-sunny-deep" />
+          <h2 className="font-display text-2xl font-bold">No matches yet</h2>
+          <p className="text-muted">When you and someone both say Interested, they&rsquo;ll show up here.</p>
+        </div>
+      )}
+      {needle && matches.length > 0 && shown.length === 0 && (
+        <p role="status" className="text-center text-muted">
+          {copy.handle.search.none}
+        </p>
+      )}
       {fresh.length > 0 && (
         <section className="flex flex-col gap-3">
           <h2 className="text-xs font-bold tracking-wider text-muted uppercase">New · say hi first</h2>
@@ -113,6 +173,7 @@ export function MatchesList() {
           </ul>
         </section>
       )}
+      {finding && <FindSheet onClose={() => setFinding(false)} />}
     </div>
   );
 }

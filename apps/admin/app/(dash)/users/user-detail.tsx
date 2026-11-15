@@ -11,6 +11,7 @@ import { Label, Textarea } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SEVERITY_VARIANT, STATUS_VARIANT } from "../reports/report-detail";
 import { formatDay, formatWhen, loadUserPhotos, type UserPhoto } from "./data";
+import { HandleReset } from "./handle-reset";
 import { UserActions } from "./user-actions";
 
 const c = adminCopy.users;
@@ -125,6 +126,7 @@ export function UserDetailPanel({ row, onChanged }: { row: AdminUserRow; onChang
 
         <Section title={c.sections.profile}>
           <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(180px,100%),1fr))] gap-4 text-sm">
+            <Fact label={f.handle} value={p.handle ? `@${p.handle}` : null} />
             <Fact label={f.email} value={row.email} />
             <Fact label={f.schoolEmail} value={p.school_email} />
             <Fact label={f.age} value={p.age} />
@@ -135,6 +137,9 @@ export function UserDetailPanel({ row, onChanged }: { row: AdminUserRow; onChang
             <Fact label={f.method} value={p.verification_method ? c.method[p.verification_method] : null} />
             <Fact label={f.lastActive} value={p.last_active_at ? formatWhen(p.last_active_at) : c.neverActive} />
           </dl>
+          {p.handle && (staff.role === "admin" || staff.role === "safety_lead" || staff.role === "moderator") && (
+            <HandleReset key={p.handle} userId={p.user_id} handle={p.handle} onDone={done} />
+          )}
           {p.prompts && p.prompts.length > 0 && (
             <dl className="mt-2 flex flex-col gap-2 text-sm">
               {p.prompts.map((x) => (

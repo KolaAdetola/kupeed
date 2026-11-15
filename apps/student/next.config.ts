@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  // A handle link is /@name. A folder starting with @ is a parallel-route slot in the App Router, so the page lives at /u/[handle].
+  async rewrites() {
+    return [{ source: "/@:handle", destination: "/u/:handle" }];
+  },
   async headers() {
     return [
       {

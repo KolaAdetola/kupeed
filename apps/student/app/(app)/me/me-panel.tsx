@@ -11,6 +11,7 @@ import { BottomSheet } from "@/components/bottom-sheet";
 import { useToast } from "@/components/toast";
 import { ProfileView } from "@/components/profile-view/profile-view";
 import { ErrorNote, Spinner, VerificationPill } from "@/components/ui";
+import { HandleCard } from "@/components/handle/handle-card";
 import { StrengthCard } from "./strength-card";
 import dynamic from "next/dynamic";
 
@@ -118,7 +119,12 @@ export function MePanel() {
       <ProfileView
         card={card}
         mode={{ kind: "own", onPreview: () => setSheet("preview"), onShare: share, onMore: () => setSheet("more") }}
-        above={<StrengthCard />}
+        above={
+          <div className="flex flex-col gap-3">
+            {userId && <HandleCard userId={userId} firstName={card.first_name} />}
+            <StrengthCard />
+          </div>
+        }
         below={
           <div className="flex flex-col gap-3">
             <div className="overflow-hidden rounded-3xl bg-card shadow-soft">

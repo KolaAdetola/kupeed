@@ -64,7 +64,8 @@ export async function updateSession(request: NextRequest) {
   };
 
   // /p/<token> is the public share page a student sends to a trusted friend: no account needed.
-  const isPublic = PUBLIC_PATHS.includes(path) || path.startsWith("/p/");
+  // /@handle (rewritten to /u/handle) is a handle link: it shows nothing personal to someone who is signed out.
+  const isPublic = PUBLIC_PATHS.includes(path) || path.startsWith("/p/") || path.startsWith("/@") || path.startsWith("/u/");
   if (!signedIn && !isPublic) return redirectTo("/welcome");
   if (signedIn && AUTH_ONLY_PATHS.includes(path)) return redirectTo("/today");
 

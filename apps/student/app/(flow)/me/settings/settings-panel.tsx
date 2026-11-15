@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BadgeCheck, ChevronRight, LogOut, PauseCircle, Trash2 } from "lucide-react";
-import { LEGAL_PATHS, REQUIRED_DOCUMENTS, copy, disablePush, friendlyError } from "@campus/shared";
+import { ArrowLeft, AtSign, BadgeCheck, ChevronRight, LogOut, PauseCircle, Trash2 } from "lucide-react";
+import { LEGAL_PATHS, REQUIRED_DOCUMENTS, copy, disablePush, friendlyError, loadMyHandle, setFindableByHandle } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { ErrorNote, Spinner, cx } from "@/components/ui";
@@ -20,6 +20,7 @@ export function SettingsPanel() {
   const [paused, setPaused] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [findable, setFindable] = useState<boolean | null>(null);
 
   useEffect(() => {
     const sb = getSupabase();
@@ -29,6 +30,7 @@ export function SettingsPanel() {
       const { data: p, error } = await sb.from("profiles").select("is_paused").eq("id", data.user.id).single();
       if (error) setError(friendlyError(error));
       else setPaused(Boolean(p.is_paused));
+      loadMyHandle(sb, data.user.id).then((h) => setFindable(h.findable), () => {});
     });
   }, []);
 
@@ -40,6 +42,18 @@ export function SettingsPanel() {
     if (error) {
       setPaused(!next);
       setError(friendlyError(error));
+    }
+  }
+
+  async function toggleFindable() {
+    if (findable === null || !userId) return;
+    const next = !findable;
+    setFindable(next);
+    try {
+      await setFindableByHandle(getSupabase(), userId, next);
+    } catch (e) {
+      setFindable(!next);
+      setError(friendlyError(e));
     }
   }
 
@@ -91,6 +105,25 @@ export function SettingsPanel() {
             <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", paused ? "left-6" : "left-1")} />
           </button>
         </div>
+        {findable !== null && (
+          <div className={row}>
+            <AtSign aria-hidden className="size-5 text-indigo dark:text-ink" />
+            <span className="flex flex-1 flex-col">
+              <span id="findable-label" className="font-bold">{copy.handle.findable.title}</span>
+              <span className="text-xs text-muted">{copy.handle.findable.hint}</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={findable}
+              aria-labelledby="findable-label"
+              onClick={toggleFindable}
+              className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", findable ? "bg-mint" : "bg-outline")}
+            >
+              <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", findable ? "left-6" : "left-1")} />
+            </button>
+          </div>
+        )}
       </div>
 
       <NotificationsCard userId={userId} />

@@ -17,6 +17,8 @@ import {
   loadMyProfile,
   loadOnboardingCatalog,
   saveBasics,
+  setMyHandle,
+  normalizeHandle,
   saveInterests,
   saveIntent,
   savePrivacy,
@@ -30,6 +32,9 @@ import { Button, ErrorNote, Spinner, cx } from "@/components/ui";
 import { BasicsStep } from "./basics-step";
 import { IntentStep, PrivacyStep, PromptsStep, StickersStep } from "./other-steps";
 import { PhotosStep } from "./photos-step";
+import { HandleStep } from "./handle-step";
+import type { HandleState } from "@/components/handle/handle-field";
+import { Lock } from "lucide-react";
 import { STEP_COUNT, STEP_FOR_MISSING, answeredPrompts, firstIncompleteStep, isStepComplete } from "./validate";
 
 const c = copy.onboarding;
@@ -42,6 +47,9 @@ function friendly(e: unknown): string {
     if (e.hint === "age_gate") return c.basics.underage;
     if (e.hint === "age_max") return c.basics.tooOld;
     if (e.hint === "year_level_closed") return c.basics.yearClosed;
+    if (e.hint === "unavailable") return copy.handle.problems.unavailable;
+    if (e.hint === "invalid_handle") return copy.handle.rules;
+    if (e.hint === "too_soon") return copy.handle.me.tooSoon;
     return e.message;
   }
   return e instanceof Error ? e.message : c.loadFailed;
@@ -62,6 +70,10 @@ export function OnboardingFlow() {
   // Which year levels are open (null = couldn't be read, so don't disable anything; the database still decides).
   const [allowedYears, setAllowedYears] = useState<YearLevel[] | null>(null);
   const [notified, setNotified] = useState(false);
+  // The handle step: whether people may find them by it, and what the live availability check last said.
+  const [findable, setFindable] = useState(true);
+  const [handleState, setHandleState] = useState<HandleState>("empty");
+  const [savedHandle, setSavedHandle] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoadError(false);
@@ -89,6 +101,7 @@ export function OnboardingFlow() {
       }
       setLoaded({ profile, catalog });
       setDraft(profile);
+      setSavedHandle(profile.handle);
       // Students resume where they left off.
       setStep(firstIncompleteStep(profile, rules?.max_age ?? DEFAULT_MAX_AGE));
     } catch {
@@ -119,7 +132,7 @@ export function OnboardingFlow() {
 
   const { catalog } = loaded;
   const last = step === STEP_COUNT - 1;
-  const ready = isStepComplete(step, draft, { maxAge });
+  const ready = isStepComplete(step, draft, { maxAge }) && (step !== 6 || handleState === "ok");
   const patch = (p: Partial<MyProfile>) => setDraft((d) => (d ? { ...d, ...p } : d));
 
   async function saveStep(): Promise<void> {
@@ -151,6 +164,12 @@ export function OnboardingFlow() {
       case 5:
         await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear });
         break;
+      case 6: {
+        const handle = normalizeHandle(d.handle ?? "");
+        await setMyHandle(sb, handle, findable);
+        setSavedHandle(handle);
+        break;
+      }
     }
   }
 
@@ -228,7 +247,20 @@ export function OnboardingFlow() {
         </div>
       </div>
 
-      {step === 0 && <PhotosStep userId={draft.userId} photos={draft.photos} onChange={(photos) => patch({ photos })} />}
+      {step === 0 && (
+        <>
+          <PhotosStep userId={draft.userId} photos={draft.photos} onChange={(photos) => patch({ photos })} />
+          <p className="flex items-start gap-2 text-sm text-muted">
+            <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+            <span>
+              {copy.chatEncryption.note}{" "}
+              <Link href="/chat-privacy" className="font-bold underline underline-offset-4">
+                {copy.chatEncryption.link}
+              </Link>
+            </span>
+          </p>
+        </>
+      )}
       {step === 1 && <BasicsStep
           draft={draft}
           catalog={catalog}
@@ -250,6 +282,16 @@ export function OnboardingFlow() {
       {step === 3 && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 4 && <PromptsStep draft={draft} catalog={catalog} onChange={patch} />}
       {step === 5 && <PrivacyStep draft={draft} catalog={catalog} onChange={patch} />}
+      {step === 6 && (
+        <HandleStep
+          draft={draft}
+          savedHandle={savedHandle}
+          findable={findable}
+          onChange={(handle) => patch({ handle })}
+          onFindable={setFindable}
+          onState={setHandleState}
+        />
+      )}
 
       <div className="sticky bottom-0 -mx-5 flex flex-col gap-3 bg-surface/95 px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         {error && <ErrorNote>{error}</ErrorNote>}

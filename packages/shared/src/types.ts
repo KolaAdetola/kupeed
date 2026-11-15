@@ -208,6 +208,8 @@ export interface AdminUserRow {
   school_email: string | null;
   joined_at: string;
   last_active_at: string | null;
+  /** Their @handle (without the @), if they have one. */
+  handle?: string | null;
   /** The short name of the student's campus. */
   campus?: string | null;
 }
@@ -232,6 +234,7 @@ export interface AdminUserDetail {
     last_active_at: string | null;
     school_email: string | null;
     hall: string | null;
+    handle?: string | null;
     banner?: Banner | null;
   };
   activity_30d: {

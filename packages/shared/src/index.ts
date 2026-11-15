@@ -19,3 +19,4 @@ export * from './waitlist-admin';
 export * from './safety';
 export * from './push';
 export * from './auth';
+export * from './handle';

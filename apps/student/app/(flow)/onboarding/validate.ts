@@ -5,11 +5,13 @@ import {
   MIN_PROMPTS,
   DEFAULT_MAX_AGE,
   birthDateProblem,
+  handleProblem,
+  normalizeHandle,
   type MyProfile,
 } from "@campus/shared";
 
 /** Step order. The indexes are used by the flow and by the server's "missing" keys. */
-export const STEP_COUNT = 6;
+export const STEP_COUNT = 7;
 
 /** Which step fixes each key that complete_onboarding() can report as missing. */
 export const STEP_FOR_MISSING: Record<string, number> = {
@@ -61,6 +63,8 @@ export function isStepComplete(
       return d.interestIds.length >= 1 && d.interestIds.length <= MAX_INTERESTS;
     case 4:
       return answeredPrompts(d).length >= MIN_PROMPTS;
+    case 6:
+      return handleProblem(normalizeHandle(d.handle ?? "")) === null;
     default:
       return true;
   }

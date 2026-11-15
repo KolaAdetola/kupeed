@@ -138,7 +138,10 @@ export function UsersView() {
                     )}
                   >
                     <span className="flex min-w-0 flex-1 flex-col">
-                      <span className="truncate text-sm font-bold">{r.first_name ?? c.noName}</span>
+                      <span className="truncate text-sm font-bold">
+                        {r.first_name ?? c.noName}
+                        {r.handle && <span className="ml-1.5 font-semibold opacity-75">@{r.handle}</span>}
+                      </span>
                       <span className="truncate text-xs opacity-75">{r.school_email ?? r.email ?? "—"}</span>
                       <span className="truncate text-xs opacity-75">
                         {[r.course, r.year_level].filter(Boolean).join(" · ") || c.joined(formatDay(r.joined_at))}

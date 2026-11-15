@@ -49,6 +49,8 @@ export interface MyProfile {
   showHall: boolean;
   showYear: boolean;
   intent: Intent | null;
+  /** Their @handle without the @, as typed so far during setup (null until chosen). */
+  handle: string | null;
   banner: Banner;
   photos: MyPhoto[];
   interestIds: number[];
@@ -112,7 +114,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     sb
       .from('profiles')
       .select(
-        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, banner_kind, banner_value, onboarding_completed_at',
+        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, handle, banner_kind, banner_value, onboarding_completed_at',
       )
       .eq('id', uid)
       .single(),
@@ -142,6 +144,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     showHall: p.show_hall,
     showYear: p.show_year,
     intent: p.intent,
+    handle: p.handle ?? null,
     banner: p.banner_kind ? { kind: p.banner_kind, value: p.banner_value } : DEFAULT_BANNER,
     photos: (photos.data ?? []).map((x) => ({
       id: x.id,
