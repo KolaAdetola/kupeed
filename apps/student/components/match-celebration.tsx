@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
-import { copy, type ProfileCard } from "@campus/shared";
+import { copy, markPushMoment, type ProfileCard } from "@campus/shared";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { usePose } from "@/lib/motion";
 import { buttonClass } from "@/components/ui";
@@ -60,6 +60,9 @@ export function MatchCelebration({
 
   const closeRef = useRef<HTMLButtonElement>(null);
   const heartRef = useRef<HTMLDivElement>(null);
+
+  // A first match is a good moment to offer notifications (the question appears a few seconds later, never over the confetti).
+  useEffect(() => markPushMoment(), []);
 
   useEffect(() => {
     closeRef.current?.focus();

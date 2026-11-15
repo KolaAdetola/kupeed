@@ -11,26 +11,73 @@ import {
   getPushState,
   loadNotificationSettings,
   saveNotificationSetting,
-  type NotificationKey,
+  sendTestNotification,
+  type NotificationSettingKey,
   type NotificationSettings,
   type PushState,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { Button, ErrorNote, cx } from "@/components/ui";
+import { IosInstallGuide } from "@/components/push/ios-install-guide";
+import { ErrorNote, cx } from "@/components/ui";
 
 const c = copy.notifications;
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
 
+const timeInput =
+  "h-12 rounded-input border-2 border-line bg-card px-3 text-base outline-none focus:border-indigo disabled:opacity-60 dark:focus:border-muted";
+
+function Switch({
+  id,
+  label,
+  hint,
+  checked,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) {
+  return (
+    <div className="flex min-h-14 items-center gap-3 border-b border-line last:border-b-0">
+      <span className="flex flex-1 flex-col py-2">
+        <span id={`${id}-label`} className="font-bold">
+          {label}
+        </span>
+        {hint && <span className="text-xs text-muted">{hint}</span>}
+      </span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-labelledby={`${id}-label`}
+        disabled={disabled}
+        onClick={onChange}
+        className={cx(
+          "relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] disabled:opacity-60",
+          checked ? "bg-mint" : "bg-outline",
+        )}
+      >
+        <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", checked ? "left-6" : "left-1")} />
+      </button>
+    </div>
+  );
+}
+
 /**
- * Turn notifications on for this device, and choose which kinds to get.
- * Asking for permission has to happen on a tap, which is why it's a button and
- * not something that pops up by itself.
+ * Notifications for this device: one master switch (turning on asks the browser, so it has to be a tap), a status line,
+ * the kinds, quiet hours, message previews, and a test button. Message previews are off by default and only ever add the
+ * other person's first name.
  */
 export function NotificationsCard({ userId }: { userId: string }) {
   const [state, setState] = useState<PushState | null>(null);
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [testNote, setTestNote] = useState<string | null>(null);
 
   useEffect(() => {
     getPushState().then(setState, () => setState("unsupported"));
@@ -46,15 +93,7 @@ export function NotificationsCard({ userId }: { userId: string }) {
     } catch (e) {
       console.error(e); // the real cause, for whoever is setting this up
       if (e instanceof PushError) {
-        setError(
-          e.stage === "key"
-            ? c.notConfigured
-            : e.stage === "register"
-              ? c.failedRegister
-              : e.stage === "subscribe"
-                ? c.failedSubscribe
-                : c.failed,
-        );
+        setError(e.stage === "key" ? c.notConfigured : e.stage === "register" ? c.failedRegister : e.stage === "subscribe" ? c.failedSubscribe : c.failed);
       } else {
         setError(c.failed);
       }
@@ -76,73 +115,43 @@ export function NotificationsCard({ userId }: { userId: string }) {
     }
   }
 
-  async function toggle(key: NotificationKey) {
+  async function change<K extends NotificationSettingKey>(key: K, value: NotificationSettings[K]) {
     if (!settings) return;
-    const next = !settings[key];
-    setSettings({ ...settings, [key]: next });
+    const before = settings;
+    setSettings({ ...settings, [key]: value });
     setError(null);
     try {
-      await saveNotificationSetting(getSupabase(), userId, key, next);
+      await saveNotificationSetting(getSupabase(), userId, key, value);
     } catch {
-      setSettings(settings); // put it back
+      setSettings(before); // put it back
       setError(c.failed);
     }
   }
 
-  const note = (text: string) => <p className="text-sm text-muted">{text}</p>;
-
-  let body;
-  if (state === null) {
-    body = null;
-  } else if (!VAPID_PUBLIC_KEY) {
-    body = note(c.notConfigured);
-  } else if (state === "needs_install") {
-    body = note(c.needsInstall);
-  } else if (state === "unsupported") {
-    body = note(c.unsupported);
-  } else if (state === "blocked") {
-    body = note(c.blocked);
-  } else if (state === "off") {
-    body = (
-      <Button onClick={turnOn} disabled={busy}>
-        {busy ? c.enabling : c.enable}
-      </Button>
-    );
-  } else {
-    body = (
-      <div className="flex flex-col gap-3">
-        <p className="text-sm font-semibold text-mint-text">{c.on}</p>
-        {settings && (
-          <fieldset className="flex flex-col">
-            <legend className="mb-1 text-xs font-bold tracking-wider text-muted uppercase">{c.kindsTitle}</legend>
-            {NOTIFICATION_KEYS.map((key) => (
-              <div key={key} className="flex min-h-14 items-center gap-3 border-b border-line last:border-b-0">
-                <span className="flex flex-1 flex-col">
-                  <span id={`${key}-label`} className="font-bold">
-                    {c.kinds[key].label}
-                  </span>
-                  <span className="text-xs text-muted">{c.kinds[key].hint}</span>
-                </span>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={settings[key]}
-                  aria-labelledby={`${key}-label`}
-                  onClick={() => toggle(key)}
-                  className={cx("relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-['']", settings[key] ? "bg-mint" : "bg-outline")}
-                >
-                  <span className={cx("absolute top-1 size-6 rounded-full bg-white transition-all", settings[key] ? "left-6" : "left-1")} />
-                </button>
-              </div>
-            ))}
-          </fieldset>
-        )}
-        <button type="button" onClick={turnOff} disabled={busy} className="self-start text-sm font-bold text-coral-text underline underline-offset-4">
-          {c.disable}
-        </button>
-      </div>
-    );
+  async function test() {
+    setBusy(true);
+    setTestNote(null);
+    setError(null);
+    try {
+      const r = await sendTestNotification(getSupabase());
+      setTestNote(r === "sent" ? c.test.sent : r === "no_device" ? c.test.noDevice : r === "rate_limited" ? c.test.rateLimited : c.test.failed);
+    } catch {
+      setTestNote(c.test.failed);
+    } finally {
+      setBusy(false);
+    }
   }
+
+  const on = state === "on";
+  let status: string | null = null;
+  if (!VAPID_PUBLIC_KEY) status = c.notConfigured;
+  else if (state === "on") status = c.on;
+  else if (state === "blocked") status = c.blocked;
+  else if (state === "needs_install") status = c.needsInstall;
+  else if (state === "unsupported") status = c.unsupported;
+  else if (state === "off") status = c.off;
+
+  const canToggle = Boolean(VAPID_PUBLIC_KEY) && (state === "on" || state === "off");
 
   return (
     <section aria-labelledby="notifications-title" className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
@@ -157,8 +166,65 @@ export function NotificationsCard({ userId }: { userId: string }) {
           <p className="text-xs text-muted">{c.intro}</p>
         </div>
       </div>
+
       {error && <ErrorNote>{error}</ErrorNote>}
-      {body}
+
+      {state !== null && (
+        <div className="flex flex-col gap-2">
+          {canToggle ? (
+            <Switch id="push-master" label={c.master} hint={status ?? undefined} checked={on} disabled={busy} onChange={on ? turnOff : turnOn} />
+          ) : (
+            status && (
+              <p role="status" className={cx("text-sm font-semibold", state === "blocked" ? "text-coral-text" : "text-muted")}>
+                {status}
+              </p>
+            )
+          )}
+          {state === "blocked" && <p className="text-sm text-muted">{c.blockedHelp}</p>}
+          {state === "needs_install" && <IosInstallGuide />}
+        </div>
+      )}
+
+      {on && settings && (
+        <>
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 text-xs font-bold tracking-wider text-muted uppercase">{c.kindsTitle}</legend>
+            {NOTIFICATION_KEYS.map((key) => (
+              <Switch key={key} id={key} label={c.kinds[key].label} hint={c.kinds[key].hint} checked={settings[key]} onChange={() => change(key, !settings[key])} />
+            ))}
+          </fieldset>
+
+          <fieldset className="flex flex-col">
+            <legend className="mb-1 text-xs font-bold tracking-wider text-muted uppercase">{c.quiet.title}</legend>
+            <Switch id="quiet" label={c.quiet.title} hint={c.quiet.hint} checked={settings.quiet_hours_enabled} onChange={() => change("quiet_hours_enabled", !settings.quiet_hours_enabled)} />
+            {settings.quiet_hours_enabled && (
+              <div className="flex flex-wrap items-center gap-4 py-3">
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  {c.quiet.from}
+                  <input type="time" value={settings.quiet_start} onChange={(e) => e.target.value && change("quiet_start", e.target.value)} className={timeInput} />
+                </label>
+                <label className="flex items-center gap-2 text-sm font-semibold">
+                  {c.quiet.to}
+                  <input type="time" value={settings.quiet_end} onChange={(e) => e.target.value && change("quiet_end", e.target.value)} className={timeInput} />
+                </label>
+              </div>
+            )}
+          </fieldset>
+
+          <Switch id="previews" label={c.previews.title} hint={c.previews.hint} checked={settings.show_message_previews} onChange={() => change("show_message_previews", !settings.show_message_previews)} />
+
+          <div className="flex flex-col gap-2">
+            <button type="button" onClick={test} disabled={busy} className="flex min-h-12 items-center justify-center rounded-full bg-sunk px-5 font-bold ring-2 ring-outline disabled:opacity-60">
+              {busy ? c.test.sending : c.test.button}
+            </button>
+            {testNote && (
+              <p role="status" className="text-sm font-semibold">
+                {testNote}
+              </p>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }

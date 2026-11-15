@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { copy, friendlyError, respondConnectionRequest, type ConnectionRequest } from "@campus/shared";
+import { copy, friendlyError, markPushMoment, respondConnectionRequest, type ConnectionRequest } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ErrorNote } from "@/components/ui";
@@ -23,7 +23,10 @@ export function RequestsSection({ requests, onChanged }: { requests: ConnectionR
     try {
       const res = await respondConnectionRequest(getSupabase(), r.id, accept);
       setDone((d) => ({ ...d, [r.id]: { text: accept ? c.accepted(r.first_name) : c.declined, matchId: res.match_id } }));
-      if (accept) onChanged();
+      if (accept) {
+        markPushMoment();
+        onChanged();
+      }
     } catch (e) {
       setError(friendlyError(e, c.failed));
       onChanged();

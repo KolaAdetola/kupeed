@@ -1,30 +1,35 @@
 // =====================================================================
 // send-push · Supabase Edge Function (Deno)
 //
-// Sends web push notifications. It is called by the database, never by the app:
-//   • a trigger on messages and matches (a new row → one notification)
-//   • pg_cron jobs for the daily drop and for announcements
-// See supabase/migrations/20261107000000_web_push.sql.
+// Sends web push notifications. It is called by the database, never by the app, with one exception: the signed-in student's
+// "Send me a test notification" button.
+//   • triggers: a new message, match, connection request; a verification or report that changed status
+//   • pg_cron: the daily picks (07:30 Lagos) and announcements
+// See supabase/migrations/20261107000000_web_push.sql and 20261128000000_push_subscriptions.sql.
 //
-// Every request must carry the shared secret in the x-webhook-secret header, so
-// deploy this function with "Verify JWT" switched OFF (the secret is the lock).
+// The DATABASE decides who may be told and when (push_recipients: the person's toggle, quiet hours, account standing).
+// This function only turns an event into words and sends it. Quiet hours DROP match, message, daily and connection pushes;
+// verification and report results still go.
+//
+// Requests from the database carry the shared secret in x-webhook-secret. A test request carries the student's own sign-in
+// (Authorization: Bearer ...). Deploy with "Verify JWT" switched OFF: the secret and the sign-in are checked here.
 //
 // Secrets (Dashboard → Edge Functions → Secrets):
-//   VAPID_PUBLIC_KEY   VAPID_PRIVATE_KEY   VAPID_SUBJECT (mailto:you@example.com)
-//   WEBHOOK_SECRET     (same value as the push_webhook_secret in Vault)
-// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
+//   VAPID_PUBLIC_KEY   VAPID_PRIVATE_KEY   VAPID_SUBJECT (mailto:you@example.com)   WEBHOOK_SECRET
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided automatically.
 //
-// Privacy: a message notification carries the sender's first name and nothing the
-// sender wrote. Lock screens are semi-public.
+// Privacy: no notification carries what anyone wrote, and nothing personal appears on a lock screen unless the student turned
+// "Show message previews" on, and then only the other person's first name. Logs hold status codes and error names, never
+// content, endpoints or names.
 //
-// Wording lives here, not in packages/shared, because Edge Functions are deployed
-// on their own. Keep the voice in step with the app: playful and warm.
+// Wording lives here, not in packages/shared, because Edge Functions are deployed on their own.
 // =====================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
+const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 const WEBHOOK_SECRET = Deno.env.get("WEBHOOK_SECRET") ?? "";
 const VAPID_PUBLIC_KEY = Deno.env.get("VAPID_PUBLIC_KEY") ?? "";
@@ -36,18 +41,30 @@ const CONFIGURED = Boolean(
 );
 if (CONFIGURED) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
-// The service role bypasses row-level security: this function reads other people's
-// subscriptions, which no student client may ever do.
+// The service role bypasses row-level security: this function reads other people's subscriptions, which no student client may ever do.
 const db = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-type Flag = "notify_daily_drop" | "notify_new_match" | "notify_messages" | "notify_announcements";
-type Payload = { title: string; body: string; url: string; tag: string };
-type Outcome = { sent: number; removed: number; skipped?: string };
+type Kind = "match" | "message" | "daily" | "connection" | "verification" | "report" | "announcement" | "test";
+type Payload = { title: string; body: string; url: string; tag: string; kind: Kind; matchId?: string };
+type Device = { user_id: string; endpoint: string; p256dh: string; auth: string; previews: boolean };
+type Outcome = { sent: number; removed: number; failed?: number; skipped?: string };
+type Event = {
+  kind: Kind;
+  to: string[];
+  match_id?: string;
+  names?: Record<string, string | null>;
+  outcome?: "approved" | "attention";
+};
 
 const CAMPUS_TIMEZONE = "Africa/Lagos";
 const PAGE = 1000; // PostgREST returns at most 1000 rows per request
-const USERS_PER_BATCH = 100; // keeps .in() lists, and so URLs, short
+const USERS_PER_BATCH = 100;
 const SENDS_AT_ONCE = 25;
+const CORS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
 
 // ---- helpers -----------------------------------------------------------------
 
@@ -69,152 +86,200 @@ function truncate(text: string, max: number): string {
   return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
 }
 
-async function firstName(userId: string): Promise<string | null> {
-  const { data } = await db.from("profiles").select("first_name").eq("id", userId).maybeSingle();
-  return data?.first_name ?? null;
+function b64url(bytes: Uint8Array): string {
+  let s = "";
+  for (const b of bytes) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** Sends to one subscription. "gone" means the browser says it no longer exists, so we forget it. */
-async function sendOne(token: { id: string; token: string }, body: string): Promise<"sent" | "gone" | "failed"> {
-  let subscription;
+function hostOf(endpoint: string): string {
   try {
-    subscription = JSON.parse(token.token);
+    return new URL(endpoint).host;
   } catch {
-    return "gone"; // not a valid subscription: useless, drop it
+    return "unknown";
   }
+}
+
+// ---- is the library working in this runtime? ----------------------------------------
+// Builds (but doesn't send) an encrypted push for a throwaway subscription. If web-push can't run here (missing crypto,
+// a Deno incompatibility), this fails with the real reason, which tells you the LIBRARY is the problem and not a browser's
+// push service. It runs once when the function first answers a request, and on demand with {"job": "selftest"}.
+let libraryChecked: { ok: boolean; error?: string } | null = null;
+async function libraryCheck(): Promise<{ ok: boolean; error?: string }> {
+  if (libraryChecked) return libraryChecked;
   try {
-    await webpush.sendNotification(subscription, body, { TTL: 60 * 60 * 24, urgency: "normal" });
+    const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+    const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    const sub = {
+      endpoint: "https://push.example.invalid/selftest",
+      keys: { p256dh: b64url(raw), auth: b64url(crypto.getRandomValues(new Uint8Array(16))) },
+    };
+    const details = await webpush.generateRequestDetails(sub, JSON.stringify({ selftest: true }), { TTL: 60 });
+    if (!details?.body || !details?.headers?.Authorization) throw new Error("web-push returned an incomplete request");
+    libraryChecked = { ok: true };
+    console.log("[send-push] library check OK: web-push can encrypt and sign a notification in this runtime.");
+  } catch (e) {
+    libraryChecked = { ok: false, error: `${(e as Error).name}: ${(e as Error).message}` };
+    console.error(
+      `[send-push] LIBRARY CHECK FAILED: ${libraryChecked.error}. npm:web-push is not working in this runtime, so no notification can be sent. This is NOT a problem with any browser or subscription.`,
+    );
+  }
+  return libraryChecked;
+}
+
+/**
+ * Sends to one device. "gone" means the browser's push service says it no longer exists (404 or 410), so we forget it.
+ * Failures are logged so you can tell WHERE it went wrong:
+ *   - a status code (401, 403, 413, 429, 5xx): the browser vendor's push service answered, so the library works;
+ *   - no status code: the request never got an answer: the library failed to build it, or the network is down.
+ */
+async function sendOne(d: Device, body: string): Promise<"sent" | "gone" | "failed"> {
+  try {
+    await webpush.sendNotification({ endpoint: d.endpoint, keys: { p256dh: d.p256dh, auth: d.auth } }, body, {
+      TTL: 60 * 60 * 24,
+      urgency: "normal",
+    });
     return "sent";
   } catch (e) {
-    const status = (e as { statusCode?: number }).statusCode;
+    const err = e as { statusCode?: number; name?: string; message?: string; body?: string };
+    const status = err.statusCode;
     if (status === 404 || status === 410) return "gone";
-    console.error("push failed", status, (e as Error).message);
+    const host = hostOf(d.endpoint);
+    if (typeof status === "number") {
+      const hint =
+        status === 401 || status === 403
+          ? " The push service rejected our VAPID keys: check that VAPID_PUBLIC_KEY here is the same key as NEXT_PUBLIC_VAPID_PUBLIC_KEY in the student app, that the private key matches it, and that VAPID_SUBJECT is a mailto: address. A device saved under an older key also gets this until the app is opened again."
+          : status === 413
+            ? " The payload was too large."
+            : status === 429
+              ? " The push service is rate limiting us."
+              : "";
+      console.error(
+        `[send-push] PUSH SERVICE REJECTED the notification: HTTP ${status} from ${host}. The library worked (it built and sent the request); the browser vendor's push service refused it.${hint} Detail: ${truncate(String(err.body ?? ""), 160)}`,
+      );
+    } else {
+      console.error(
+        `[send-push] LIBRARY OR NETWORK ERROR sending to ${host}: ${err.name ?? "Error"}: ${truncate(String(err.message ?? ""), 200)}. No HTTP status came back, so the push was never answered. If EVERY send logs this, npm:web-push is not working in this runtime (call this function with {"job": "selftest"} to check). If only some do, it is the network.`,
+      );
+    }
     return "failed";
   }
 }
 
-/**
- * Sends one notification to these people, if they want this kind and aren't banned.
- * Returns how many devices were reached.
- */
-async function notify(userIds: string[], flag: Flag, payload: Payload): Promise<Outcome> {
-  if (userIds.length === 0) return { sent: 0, removed: 0 };
-
-  const { data: settings } = await db.from("user_settings").select(`user_id, ${flag}`).in("user_id", userIds);
-  // A person with no settings row counts as "yes": every switch defaults to on.
-  const declined = new Set(
-    (settings ?? []).filter((s: Record<string, unknown>) => s[flag] === false).map((s: Record<string, unknown>) => s.user_id as string),
-  );
-
-  const { data: allowed } = await db.from("profiles").select("id").in("id", userIds).neq("account_status", "banned");
-  const allowedIds = new Set((allowed ?? []).map((p: { id: string }) => p.id));
-
-  const targets = userIds.filter((id) => allowedIds.has(id) && !declined.has(id));
-  if (targets.length === 0) return { sent: 0, removed: 0 };
-
-  const { data: tokens } = await db.from("push_tokens").select("id, token").in("user_id", targets);
-  if (!tokens?.length) return { sent: 0, removed: 0 };
-
-  const body = JSON.stringify({ ...payload, body: truncate(payload.body, 160) });
+/** Sends one notification per device (the wording can depend on that person's previews setting), then tidies up. */
+async function deliver(devices: Device[], payloadFor: (d: Device) => Payload): Promise<Outcome> {
+  if (devices.length === 0) return { sent: 0, removed: 0 };
   let sent = 0;
+  let failed = 0;
   const gone: string[] = [];
+  const delivered: string[] = [];
 
-  for (const group of chunk(tokens as { id: string; token: string }[], SENDS_AT_ONCE)) {
-    const results = await Promise.all(group.map((t) => sendOne(t, body)));
+  for (const group of chunk(devices, SENDS_AT_ONCE)) {
+    const results = await Promise.all(
+      group.map((d) => {
+        const p = payloadFor(d);
+        return sendOne(d, JSON.stringify({ ...p, body: truncate(p.body, 160) }));
+      }),
+    );
     results.forEach((r, i) => {
-      if (r === "sent") sent++;
-      if (r === "gone") gone.push(group[i].id);
+      if (r === "sent") {
+        sent++;
+        delivered.push(group[i].endpoint);
+      } else if (r === "gone") gone.push(group[i].endpoint);
+      else failed++;
     });
   }
 
-  if (gone.length) await db.from("push_tokens").delete().in("id", gone);
-  return { sent, removed: gone.length };
-}
-
-// ---- the four kinds of notification -------------------------------------------
-
-async function newMessage(id: string): Promise<Outcome> {
-  const { data: msg } = await db.from("messages").select("id, match_id, sender_id, kind").eq("id", id).maybeSingle();
-  if (!msg) return { sent: 0, removed: 0, skipped: "message not found" };
-
-  const { data: match } = await db.from("matches").select("user_a, user_b, ended_at").eq("id", msg.match_id).maybeSingle();
-  if (!match || match.ended_at) return { sent: 0, removed: 0, skipped: "match ended" };
-
-  const recipient = match.user_a === msg.sender_id ? match.user_b : match.user_a;
-  const name = await firstName(msg.sender_id);
-
-  return notify([recipient], "notify_messages", {
-    title: name ?? "New message",
-    body: msg.kind === "sticker" ? "Sent you a sticker" : "Sent you a message",
-    url: `/matches/${msg.match_id}`,
-    // Same tag = a burst of messages from one person replaces itself instead of stacking.
-    tag: `message-${msg.match_id}`,
-  });
-}
-
-async function newMatch(id: string): Promise<Outcome> {
-  const { data: match } = await db.from("matches").select("user_a, user_b, ended_at").eq("id", id).maybeSingle();
-  if (!match || match.ended_at) return { sent: 0, removed: 0, skipped: "match ended" };
-
-  // The person who just said "Interested" is looking at the confetti screen already,
-  // so only the other person needs telling. If we can't tell who that was, tell both.
-  const { data: decisions } = await db
-    .from("decisions")
-    .select("actor_id, updated_at")
-    .eq("decision", "interested")
-    .in("actor_id", [match.user_a, match.user_b])
-    .in("target_id", [match.user_a, match.user_b]);
-  const latest = (decisions ?? []).sort(
-    (a: { updated_at: string }, b: { updated_at: string }) => Date.parse(b.updated_at) - Date.parse(a.updated_at),
-  )[0];
-  const recipients = latest ? [latest.actor_id === match.user_a ? match.user_b : match.user_a] : [match.user_a, match.user_b];
-
-  let sent = 0;
-  let removed = 0;
-  for (const to of recipients) {
-    const other = to === match.user_a ? match.user_b : match.user_a;
-    const name = await firstName(other);
-    const r = await notify([to], "notify_new_match", {
-      title: "Kupeed struck!",
-      body: name ? `You and ${name} both said yes.` : "You both said yes.",
-      url: `/matches/${id}`,
-      tag: `match-${id}`,
-    });
-    sent += r.sent;
-    removed += r.removed;
+  if (gone.length) {
+    const { error } = await db.rpc("push_forget", { p_endpoints: gone });
+    if (error) console.error("[send-push] could not remove dead devices:", error.message);
   }
-  return { sent, removed };
+  if (delivered.length) await db.rpc("push_touch", { p_endpoints: delivered });
+  return { sent, removed: gone.length, failed };
 }
 
-/** Everyone who got new suggestions today. Run by pg_cron just after the suggestions are built. */
+/** The devices the database says may be told this kind of thing right now. */
+async function recipients(kind: Kind, users: string[]): Promise<Device[]> {
+  if (users.length === 0) return [];
+  const { data, error } = await db.rpc("push_recipients", { p_kind: kind, p_users: users });
+  if (error) throw new Error(`push_recipients: ${error.message}`);
+  return (data ?? []) as Device[];
+}
+
+// ---- the wording -------------------------------------------------------------------
+
+function wording(ev: Event, d: Device, id: string): Payload {
+  const name = ev.names?.[d.user_id] ?? null;
+  const showName = d.previews && Boolean(name);
+  switch (ev.kind) {
+    case "message":
+      return {
+        kind: "message",
+        title: showName ? `New message from ${name}` : "New message from a match",
+        body: "Open Kupeed to read it.",
+        url: `/matches/${ev.match_id}`,
+        tag: `chat-${ev.match_id}`, // one notification per chat, however many messages
+        matchId: ev.match_id,
+      };
+    case "match":
+      return {
+        kind: "match",
+        title: "It's a match! Say hi 👋",
+        body: showName ? `You and ${name} matched.` : "Open Kupeed to say hi.",
+        url: `/matches/${ev.match_id}`,
+        tag: `match-${ev.match_id}`,
+        matchId: ev.match_id,
+      };
+    case "connection":
+      // Never a name: a request is not a teaser.
+      return { kind: "connection", title: "Someone wants to connect", body: "Open Kupeed to see the request.", url: "/matches", tag: "connection" };
+    case "verification":
+      return ev.outcome === "approved"
+        ? { kind: "verification", title: "You're verified, welcome to Kupeed", body: "Open Kupeed to see your picks.", url: "/today", tag: "verification" }
+        : { kind: "verification", title: "Your verification needs another look", body: "Open Kupeed to see what to do next.", url: "/verify", tag: "verification" };
+    case "report":
+      return { kind: "report", title: "We've reviewed your report", body: "Open the Safety centre to read the update.", url: "/safety", tag: `report-${id}` };
+    default:
+      return { kind: ev.kind, title: "Kupeed", body: "Open Kupeed.", url: "/today", tag: "kupeed" };
+  }
+}
+
+/** One database row changed: ask the database what it means and who to tell, then send. */
+async function handleEvent(table: string, id: string): Promise<Outcome> {
+  const { data, error } = await db.rpc("push_event", { p_table: table, p_id: id });
+  if (error) throw new Error(`push_event: ${error.message}`);
+  const ev = data as Event | null;
+  if (!ev) return { sent: 0, removed: 0, skipped: "nothing to send" };
+  const devices = await recipients(ev.kind, ev.to);
+  if (devices.length === 0) return { sent: 0, removed: 0, skipped: "no one to tell (off, quiet hours, no device, or account not active)" };
+  return deliver(devices, (d) => wording(ev, d, id));
+}
+
+/** The daily picks, to everyone whose picks are ready. Run by pg_cron at 07:30 Lagos. */
 async function dailyDrop(): Promise<Outcome> {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: CAMPUS_TIMEZONE }).format(new Date()); // YYYY-MM-DD
-  const people = new Set<string>();
-  for (let from = 0; ; from += PAGE) {
-    const { data } = await db
-      .from("daily_suggestions")
-      .select("user_id")
-      .eq("for_date", today)
-      .is("decided_at", null)
-      .order("id")
-      .range(from, from + PAGE - 1);
-    (data ?? []).forEach((r: { user_id: string }) => people.add(r.user_id));
-    if ((data?.length ?? 0) < PAGE) break;
-  }
-
+  let after: string | null = null;
   let sent = 0;
   let removed = 0;
-  for (const group of chunk([...people], USERS_PER_BATCH)) {
-    const r = await notify(group, "notify_daily_drop", {
-      title: "Your people for today are here",
-      body: "A few new faces on campus. Come and take a look.",
+  let failed = 0;
+  for (;;) {
+    const { data, error } = await db.rpc("push_daily_targets", { p_date: today, p_after: after, p_limit: 200 });
+    if (error) throw new Error(`push_daily_targets: ${error.message}`);
+    const page = data as { count: number; last: string | null; rows: Device[] };
+    const r = await deliver(page.rows, () => ({
+      kind: "daily",
+      title: "Your picks for today are here",
+      body: "A few new faces on campus.",
       url: "/today",
       tag: `daily-${today}`,
-    });
+    }));
     sent += r.sent;
     removed += r.removed;
+    failed += r.failed ?? 0;
+    if (!page.last || page.count < 200) break;
+    after = page.last;
   }
-  return { sent, removed };
+  return { sent, removed, failed };
 }
 
 /** Announcements whose time has come. Marking one sent is also what makes it visible to students. */
@@ -248,16 +313,16 @@ async function announcements(): Promise<Outcome> {
         .from("profiles")
         .select("id")
         .eq("campus_id", a.campus_id)
-        .neq("account_status", "banned")
         .order("id")
         .range(from, from + PAGE - 1);
       for (const group of chunk((people ?? []).map((p: { id: string }) => p.id), USERS_PER_BATCH)) {
-        const r = await notify(group, "notify_announcements", {
+        const r = await deliver(await recipients("announcement", group), () => ({
+          kind: "announcement",
           title: a.title,
           body: a.body,
           url: "/safety",
           tag: `announcement-${a.id}`,
-        });
+        }));
         sent += r.sent;
         removed += r.removed;
       }
@@ -265,6 +330,22 @@ async function announcements(): Promise<Outcome> {
     }
   }
   return { sent, removed };
+}
+
+/** "Send me a test notification": to the signed-in student's own devices, ignoring toggles and quiet hours. */
+async function testNotification(userId: string): Promise<Response> {
+  const { data: allowed } = await db.rpc("push_test_gate", { p_user: userId });
+  if (allowed === false) return Response.json({ ok: false, reason: "rate_limited" }, { status: 429, headers: CORS });
+  const devices = await recipients("test", [userId]);
+  if (devices.length === 0) return Response.json({ ok: false, reason: "no_device", sent: 0 }, { headers: CORS });
+  const r = await deliver(devices, () => ({
+    kind: "test",
+    title: "Kupeed test notification",
+    body: "If you can see this, notifications work on this device.",
+    url: "/me/settings",
+    tag: "test",
+  }));
+  return Response.json({ ok: r.sent > 0, reason: r.sent > 0 ? undefined : "send_failed", sent: r.sent, devices: devices.length }, { headers: CORS });
 }
 
 // ---- clean-up job: remove couple photo files ---------------------------------------
@@ -319,34 +400,55 @@ async function purgeIdImages(): Promise<Outcome> {
 // ---- entry point ----------------------------------------------------------------
 
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return new Response("Method not allowed", { status: 405 });
   if (!CONFIGURED) {
-    console.error("send-push is missing configuration (secrets)");
+    console.error("[send-push] missing configuration: set VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT and WEBHOOK_SECRET");
     return new Response("Not configured", { status: 500 });
   }
+  void libraryCheck(); // logs once, the first time anything runs, whether web-push works in this runtime
+
+  let body: { table?: string; type?: string; id?: string; job?: string; action?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response("Bad request", { status: 400, headers: CORS });
+  }
+
+  // A student's own test request: signed in as that student.
+  if (body.action === "test" && !req.headers.get("x-webhook-secret")) {
+    const token = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (!token || !ANON_KEY) return new Response("Unauthorized", { status: 401, headers: CORS });
+    const asUser = createClient(SUPABASE_URL, ANON_KEY, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data } = await asUser.auth.getUser(token);
+    if (!data?.user) return new Response("Unauthorized", { status: 401, headers: CORS });
+    try {
+      return await testNotification(data.user.id);
+    } catch (e) {
+      console.error("[send-push] test error:", (e as Error).message);
+      return new Response("Error", { status: 500, headers: CORS });
+    }
+  }
+
   if (!safeEqual(req.headers.get("x-webhook-secret") ?? "", WEBHOOK_SECRET)) {
     return new Response("Unauthorized", { status: 401 });
   }
 
-  let body: { table?: string; type?: string; id?: string; job?: string };
   try {
-    body = await req.json();
-  } catch {
-    return new Response("Bad request", { status: 400 });
-  }
-
-  try {
-    let outcome: Outcome = { sent: 0, removed: 0, skipped: "nothing to do" };
-    if (body.job === "daily_drop") outcome = await dailyDrop();
+    let outcome: Outcome | { ok: boolean; error?: string } = { sent: 0, removed: 0, skipped: "nothing to do" };
+    if (body.job === "selftest") outcome = await libraryCheck();
+    else if (body.job === "daily_drop") outcome = await dailyDrop();
     else if (body.job === "announcements") outcome = await announcements();
     else if (body.job === "purge_couple_files") outcome = await purgeCoupleFiles();
     else if (body.job === "purge_id_images") outcome = await purgeIdImages();
-    else if (body.type === "INSERT" && body.id && body.table === "messages") outcome = await newMessage(body.id);
-    else if (body.type === "INSERT" && body.id && body.table === "matches") outcome = await newMatch(body.id);
+    else if (body.id && (body.type === "INSERT" || body.type === "UPDATE") && body.table) outcome = await handleEvent(body.table, body.id);
 
     return Response.json(outcome);
   } catch (e) {
-    console.error("send-push error", (e as Error).message);
+    console.error("[send-push] error:", (e as Error).message);
     return new Response("Error", { status: 500 });
   }
 });

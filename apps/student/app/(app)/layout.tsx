@@ -6,6 +6,7 @@ import { AccountGate } from "@/components/account-gate";
 import { NoticesBanner } from "@/components/notices-banner";
 import { CheckInBanner } from "@/components/meetup/check-in-banner";
 import { CoupleProvider } from "@/components/couples/couple-provider";
+import { PushPromptHost } from "@/components/push/push-prompt";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,6 +22,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               <NoticesBanner />
             </Suspense>
             {children}
+            <PushPromptHost />
             <Suspense fallback={<TabBarFallback />}>
               <TabBar />
             </Suspense>

@@ -12,6 +12,7 @@ import {
   copy,
   getAgeRules,
   getYearStatus,
+  markPushMoment,
   setYearWaitlist,
   type YearLevel,
   loadMyProfile,
@@ -194,6 +195,7 @@ export function OnboardingFlow() {
       // The server checks everything again and tells us exactly what's missing.
       const res = await completeOnboarding(getSupabase());
       if (res.ok) {
+        markPushMoment(); // finishing setup is a good moment to offer notifications (asked softly, a few seconds later)
         const destination = res.verification_status === "verified" ? "/today" : "/verify";
         router.replace(destination);
         router.refresh();
