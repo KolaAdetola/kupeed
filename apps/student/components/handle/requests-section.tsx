@@ -6,14 +6,16 @@ import { copy, friendlyError, respondConnectionRequest, type ConnectionRequest }
 import { getSupabase } from "@/lib/supabase/client";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { ErrorNote } from "@/components/ui";
+import { ProfileSheet } from "./profile-sheet";
 
-const c = copy.handle.requests;
+const c = { ...copy.handle.requests, seeProfile: copy.handle.profile.see };
 
 /** People who found you by your handle and asked to connect. Only first name, photo, course and year: nothing else, no counts. */
 export function RequestsSection({ requests, onChanged }: { requests: ConnectionRequest[]; onChanged: () => void }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [done, setDone] = useState<Record<string, { text: string; matchId?: string }>>({});
   const [error, setError] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
 
   async function answer(r: ConnectionRequest, accept: boolean) {
     setBusy(r.id);
@@ -48,10 +50,15 @@ export function RequestsSection({ requests, onChanged }: { requests: ConnectionR
             <li key={r.id} className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
               <div className="flex items-center gap-3">
                 <ProfilePhoto photo={r.photo} className="size-14 shrink-0 rounded-full" />
-                <div className="flex min-w-0 flex-col">
+                <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate font-bold">{r.first_name}</span>
                   {meta && <span className="truncate text-sm text-muted">{meta}</span>}
                 </div>
+                {!finished && (
+                  <button type="button" aria-haspopup="dialog" onClick={() => setViewing(r.user_id)} className="min-h-11 shrink-0 px-2 text-sm font-bold text-coral-text underline underline-offset-4">
+                    {c.seeProfile}
+                  </button>
+                )}
               </div>
               {finished ? (
                 <div className="flex flex-wrap items-center gap-3">
@@ -78,6 +85,7 @@ export function RequestsSection({ requests, onChanged }: { requests: ConnectionR
           );
         })}
       </ul>
+      {viewing && <ProfileSheet userId={viewing} onClose={() => setViewing(null)} />}
     </section>
   );
 }

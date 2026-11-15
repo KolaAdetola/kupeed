@@ -961,7 +961,13 @@ export const copy = {
       openChat: 'Open chat',
       rateLimited: 'That’s a lot of searches. Please try again in a little while.',
       tooManyPending: 'You have a lot of requests waiting. Give people some time to answer.',
+      needActive: 'Your profile needs to be active to connect. Check that it isn’t paused in Settings, and that you’re not in a couple.',
       failed: 'We couldn’t search just now. Check your connection and try again.',
+    },
+    profile: {
+      see: 'See profile',
+      title: 'Profile',
+      failed: 'We couldn’t load this profile. It may no longer be available.',
     },
     requests: {
       title: 'Requests',
