@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Tile } from "./chart-ui";
 import { OffendersTable } from "./offenders-table";
+import { PacingSection } from "./pacing-section";
 import { ReasonsChart } from "./reasons-chart";
 import { ResponseChart } from "./response-chart";
 
@@ -131,6 +132,8 @@ export function InsightsView() {
           <OffendersTable rows={data.repeat_offenders} />
         </div>
       )}
+
+      <PacingSection days={days} campusId={campusId} campusLoading={campusLoading} />
     </>
   );
 }

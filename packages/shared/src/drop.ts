@@ -1,9 +1,8 @@
 /**
- * When new people arrive. The database builds the day's suggestions at 05:00 UTC, which is 06:00 in Lagos
- * (see the 'daily-suggestions' cron job in the init migration). Lagos has no daylight saving.
+ * Time helpers for Today. People now arrive in paced batches built on demand (get_my_feed), so there is no fixed drop
+ * time: the database says when the next batch unlocks. Lagos has no daylight saving.
  */
 export const CAMPUS_TIMEZONE = 'Africa/Lagos';
-export const DROP_HOUR = 6;
 
 export type PartOfDay = 'morning' | 'afternoon' | 'night';
 
@@ -27,12 +26,9 @@ export function partOfDay(now: Date, timeZone = CAMPUS_TIMEZONE): PartOfDay {
   return h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : 'night';
 }
 
-/** Milliseconds until the next drop (always between 0 and 24 hours). */
-export function msUntilNextDrop(now: Date, timeZone = CAMPUS_TIMEZONE, hour = DROP_HOUR): number {
-  const { secs } = secondsIntoDay(now, timeZone);
-  let diff = hour * 3600 - secs;
-  if (diff <= 0) diff += 86400;
-  return diff * 1000 - now.getMilliseconds();
+/** Milliseconds until an ISO time (never below 0). The next batch's unlock time comes from the database. */
+export function msUntil(iso: string, now: Date): number {
+  return Math.max(0, new Date(iso).getTime() - now.getTime());
 }
 
 /** 5h 12m, or 12m 30s in the last hour. */

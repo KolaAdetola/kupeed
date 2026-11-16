@@ -61,13 +61,22 @@ export interface FeedCard {
   profile: ProfileCard;
 }
 
+/** Why a feed came back empty: the next batch isn't due yet, today's cap is reached, or nobody new is available. */
+export type FeedEmptyReason = 'refill_wait' | 'daily_max' | 'pool_empty';
+
 export type DailyFeed =
   | {
       state: 'ready' | 'caught_up';
       for_date: string;
+      /** The size of the current batch (the progress bar), and how many of it are left. */
       total: number;
       remaining: number;
       cards: FeedCard[];
+      batch_no?: number;
+      /** Only when caught_up. next_batch_at is when the next batch unlocks (start of tomorrow when come_back_tomorrow). */
+      reason?: FeedEmptyReason | null;
+      next_batch_at?: string | null;
+      come_back_tomorrow?: boolean;
     }
   | { state: 'not_eligible'; verification_status: VerificationStatus; cards: [] }
   /** In an active couple: no feed, and Today sends them to Us. */

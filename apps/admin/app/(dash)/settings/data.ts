@@ -18,7 +18,9 @@ export const RULES = [
   { key: "id_image_retention_days", min: 1, max: 30, fallback: 7 },
   { key: "max_age", min: 19, max: 99, fallback: 35 },
   { key: "match_expiry_days", min: 1, max: 30, fallback: 7 },
-  { key: "daily_suggestions", min: 1, max: 10, fallback: 3 },
+  { key: "suggestions_per_batch", min: 1, max: 10, fallback: 5 },
+  { key: "batch_refill_hours", min: 1, max: 24, fallback: 4 },
+  { key: "max_batches_per_day", min: 1, max: 10, fallback: 4 },
 ] as const;
 export type RuleKey = (typeof RULES)[number]["key"];
 

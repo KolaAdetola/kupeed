@@ -99,15 +99,19 @@ export const copy = {
   today: {
     count: (n: number) => (n === 1 ? '1 new person to meet today' : `${n} new people to meet today`),
     caughtUp: 'You’re all caught up, go touch grass.',
-    caughtUpBody: 'New people land tomorrow morning. Quality over quantity, remember?',
+    caughtUpBody: 'More people unlock soon. Quality over quantity, remember?',
+    // Nobody new is available (a small pool): honest, and no fake profiles.
+    poolEmpty: { title: 'You’ve seen everyone new for now.', body: 'More students join every week. We’ll have new people for you as they do.' },
+    batchDone: 'That’s everyone for now',
     interested: 'Interested',
     pass: 'Pass',
     seeMore: 'See more',
     // The "all caught up" screen: wording changes with the time of day.
     caught: {
-      morning: { title: 'You’re all caught up, go touch grass.', body: 'Fresh people land at 6am tomorrow. Quality over quantity, remember?' },
-      afternoon: { title: 'You’re all caught up, go touch grass.', body: 'Fresh people land at 6am tomorrow. Quality over quantity, remember?' },
-      night: { title: 'Even Kupeed sleeps.', body: 'New people at 6am.' },
+      // body: the next batch is a few hours away. bodyMax: that was today's last batch.
+      morning: { title: 'You’re all caught up, go touch grass.', body: 'Fresh people unlock in a few hours. Quality over quantity, remember?', bodyMax: 'That’s all of today’s people. Fresh ones tomorrow morning.' },
+      afternoon: { title: 'You’re all caught up, go touch grass.', body: 'Fresh people unlock in a few hours. Quality over quantity, remember?', bodyMax: 'That’s all of today’s people. Fresh ones tomorrow morning.' },
+      night: { title: 'Even Kupeed sleeps.', body: 'New people unlock soon.', bodyMax: 'New people tomorrow morning.' },
       scene: {
         morning: 'A sunrise over the campus lawn',
         afternoon: 'A sunny afternoon on the campus lawn, with a cloud drifting by',
@@ -129,11 +133,12 @@ export const copy = {
       ],
     },
     drop: {
-      title: 'Next people arrive',
-      at: 'Every morning at 6am',
-      remind: 'Remind me at 6am',
+      title: 'Next people unlock in',
+      at: 'We’ll nudge you when they’re ready',
+      atTomorrow: 'Tomorrow morning',
+      remind: 'Remind me when they unlock',
       reminding: 'Setting that up…',
-      reminderOn: 'Reminder on. We’ll nudge you just after the drop.',
+      reminderOn: 'Reminder on. We’ll nudge you when your next people unlock.',
       needsInstall: 'To get reminders on iPhone, add Kupeed to your Home Screen first.',
       blocked: 'Notifications are blocked. You can allow them in your browser settings.',
       unsupported: 'This browser can’t send reminders.',
@@ -1244,7 +1249,7 @@ export const copy = {
     notConfigured: 'Notifications aren’t set up yet.',
     kindsTitle: 'What to tell me about',
     kinds: {
-      notify_daily_drop: { label: 'My daily picks', hint: 'When today’s new faces are ready.' },
+      notify_daily_drop: { label: 'My new picks', hint: 'When new people are ready for you.' },
       notify_new_match: { label: 'New matches', hint: 'When you and someone both say Interested.' },
       notify_messages: { label: 'Messages', hint: 'When a match writes to you. Never the message itself.' },
       notify_connections: { label: 'Connection requests', hint: 'When someone asks to connect by your handle.' },
@@ -1849,6 +1854,19 @@ export const adminCopy = {
       done: (n: number) => `Downloaded ${n} emails.`,
     },
   },
+  pacing: {
+    title: 'Suggestion pacing',
+    intro: 'How students use their batches. Use it to decide whether to raise or lower the three numbers in Settings.',
+    loading: 'Loading…',
+    failed: 'We couldn’t load the pacing numbers.',
+    retry: 'Try again',
+    avg: { label: 'Batches per active student per day', note: (max: number) => `Out of a most of ${max}.`, none: 'No batches in this period yet.' },
+    atMax: { label: 'Reach the daily cap', value: (pct: number) => `${pct}%`, note: 'Of student-days that used a batch. If this is high, students want more.', none: 'No batches yet.' },
+    empty: { label: 'Feeds that came back empty', value: (pct: number) => `${pct}%`, note: (n: number, opens: number) => `${n} of ${opens} opens.`, none: 'No feed opens yet.' },
+    pool: { label: 'Empty because nobody new was available', value: (pct: number) => `${pct}%`, note: 'If this is high, the pool is too small for these settings: more students, not more batches.', none: 'None.' },
+    reasons: { title: 'Why feeds came back empty', wait: 'The next batch wasn’t due yet', max: 'The daily cap was reached', pool: 'Nobody new was available' },
+    byDay: { title: 'By day', day: 'Day', opens: 'Opens', built: 'Batches built', empty: 'Empty' },
+  },
   insights: {
     title: 'Safety insights',
     subtitle: 'How fast reports are handled, what people report, and who keeps being reported.',
@@ -1955,9 +1973,17 @@ export const adminCopy = {
         label: 'Match expires after (days)',
         hint: 'A match ends if nobody says hi within this many days.',
       },
-      daily_suggestions: {
-        label: 'People suggested per day',
-        hint: 'How many curated people each student sees each morning.',
+      suggestions_per_batch: {
+        label: 'People per batch',
+        hint: 'How many people a student gets each time a new batch is built. Quality over quantity: keep it small.',
+      },
+      batch_refill_hours: {
+        label: 'Hours between batches',
+        hint: 'After a batch is built, the next one can be built this many hours later.',
+      },
+      max_batches_per_day: {
+        label: 'Most batches per student per day',
+        hint: 'The hard daily cap, counted per Lagos day. People per batch × this is the most anyone can be shown in a day.',
       },
       range: (min: number, max: number) => `Enter a whole number from ${min} to ${max}.`,
       minAge: { label: 'Minimum age', value: '18', hint: 'Fixed. The database refuses to change it.' },

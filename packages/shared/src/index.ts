@@ -22,3 +22,4 @@ export * from './auth';
 export * from './handle';
 export * from './photo-frames';
 export * from './photo-crop';
+export * from './batch-stats';

@@ -4,7 +4,7 @@
 // Sends web push notifications. It is called by the database, never by the app, with one exception: the signed-in student's
 // "Send me a test notification" button.
 //   • triggers: a new message, match, connection request; a verification or report that changed status
-//   • pg_cron: the daily picks (07:30 Lagos) and announcements
+//   • pg_cron: the 07:30 Lagos "picks are ready" push, the 15-minute "new picks are ready" push, and announcements
 // See supabase/migrations/20261107000000_web_push.sql and 20261128000000_push_subscriptions.sql.
 //
 // The DATABASE decides who may be told and when (push_recipients: the person's toggle, quiet hours, account standing).
@@ -255,29 +255,35 @@ async function handleEvent(table: string, id: string): Promise<Outcome> {
   return deliver(devices, (d) => wording(ev, d, id));
 }
 
-/** The daily picks, to everyone whose picks are ready. Run by pg_cron at 07:30 Lagos. */
-async function dailyDrop(): Promise<Outcome> {
+/**
+ * "Your picks are ready". The database chooses who (push_picks_targets) and records it, so nobody is chosen twice:
+ *   morning: 07:30 Lagos, students with no batch yet today (pg_cron, job morning_picks)
+ *   unlock:  every 15 minutes, students who FINISHED a batch and whose next one just unlocked: once per batch, at most two a
+ *            day (job new_picks)
+ * Quiet hours, the daily-picks toggle and account standing are applied by push_recipients (dropped, not delayed).
+ */
+async function picksPush(mode: "morning" | "unlock"): Promise<Outcome> {
   const today = new Intl.DateTimeFormat("en-CA", { timeZone: CAMPUS_TIMEZONE }).format(new Date()); // YYYY-MM-DD
-  let after: string | null = null;
   let sent = 0;
   let removed = 0;
   let failed = 0;
-  for (;;) {
-    const { data, error } = await db.rpc("push_daily_targets", { p_date: today, p_after: after, p_limit: 200 });
-    if (error) throw new Error(`push_daily_targets: ${error.message}`);
-    const page = data as { count: number; last: string | null; rows: Device[] };
-    const r = await deliver(page.rows, () => ({
+  // Chosen people are recorded as they are picked, so each call returns the next ones; stop when there are none left.
+  for (let page = 0; page < 40; page++) {
+    const { data, error } = await db.rpc("push_picks_targets", { p_mode: mode, p_limit: 200 });
+    if (error) throw new Error(`push_picks_targets: ${error.message}`);
+    const result = data as { count: number; rows: Device[] };
+    if (!result.count) break;
+    const r = await deliver(result.rows, () => ({
       kind: "daily",
-      title: "Your picks for today are here",
+      title: mode === "morning" ? "Your picks for today are here" : "Your new picks are ready",
       body: "A few new faces on campus.",
       url: "/today",
-      tag: `daily-${today}`,
+      tag: `picks-${mode}-${today}`,
     }));
     sent += r.sent;
     removed += r.removed;
     failed += r.failed ?? 0;
-    if (!page.last || page.count < 200) break;
-    after = page.last;
+    if (result.count < 200) break;
   }
   return { sent, removed, failed };
 }
@@ -440,7 +446,8 @@ Deno.serve(async (req) => {
   try {
     let outcome: Outcome | { ok: boolean; error?: string } = { sent: 0, removed: 0, skipped: "nothing to do" };
     if (body.job === "selftest") outcome = await libraryCheck();
-    else if (body.job === "daily_drop") outcome = await dailyDrop();
+    else if (body.job === "morning_picks" || body.job === "daily_drop") outcome = await picksPush("morning");
+    else if (body.job === "new_picks") outcome = await picksPush("unlock");
     else if (body.job === "announcements") outcome = await announcements();
     else if (body.job === "purge_couple_files") outcome = await purgeCoupleFiles();
     else if (body.job === "purge_id_images") outcome = await purgeIdImages();

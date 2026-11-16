@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   copy,
   friendlyError,
-  getDailyFeed,
+  getMyFeed,
   recordDecision,
   type DailyFeed,
   type Decision,
@@ -78,7 +78,7 @@ export function TodayFeed() {
 
   const load = useCallback(async () => {
     try {
-      const next = await getDailyFeed(getSupabase());
+      const next = await getMyFeed(getSupabase());
       // Sign every card's first photo in one batch now, and load the first two images, so the cards open ready.
       const firsts = next.cards.map((c) => c.profile.photos[0]?.path);
       requestSignedUrls(firsts);
@@ -93,6 +93,15 @@ export function TodayFeed() {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- fetch on mount
     load();
   }, [load]);
+
+  // Coming back to the app after a while: a new batch may be due, or someone new may have joined.
+  const caughtUp = feed?.state === "caught_up";
+  useEffect(() => {
+    if (!caughtUp) return;
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [caughtUp, load]);
 
   async function decide(decision: Decision) {
     if (!feed || feed.state === "not_eligible" || feed.state === "in_couple" || busy) return;
@@ -110,6 +119,8 @@ export function TodayFeed() {
       preloadPhotos([cards[1]?.profile.photos[0]?.path]); // the card after the next one
       setExpanded(false);
       setFeed({ ...feed, cards, remaining: cards.length, state: cards.length ? "ready" : "caught_up" });
+      // That was the last card of the batch: ask the database what comes next (a countdown, or a new batch if one is due).
+      if (cards.length === 0) void load();
     } catch (e) {
       setError(friendlyError(e));
       setLeaving(null); // it didn't go through: the card stays, so drop the stamp
@@ -133,7 +144,7 @@ export function TodayFeed() {
     <>
       <header className="mb-4 flex flex-col gap-1">
         <h1 className="font-display text-2xl font-bold text-indigo dark:text-ink">
-          {feed.state === "caught_up" ? "That's everyone for today" : copy.today.count(feed.total)}
+          {feed.state === "caught_up" ? copy.today.batchDone : copy.today.count(feed.total)}
         </h1>
         {feed.total > 0 && (
           <div className="mt-2 flex gap-1.5" aria-label={`Suggestion ${Math.min(seen + 1, feed.total)} of ${feed.total}`}>
@@ -189,7 +200,7 @@ export function TodayFeed() {
           />
         </div>
       ) : (
-        <CaughtUp />
+        <CaughtUp feed={feed} onRefresh={load} />
       )}
 
       {match?.matched && match.other && match.match_id && (

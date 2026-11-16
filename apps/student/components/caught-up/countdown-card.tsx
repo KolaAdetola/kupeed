@@ -6,7 +6,7 @@ import {
   enablePush,
   formatCountdown,
   getPushState,
-  msUntilNextDrop,
+  msUntil,
   saveNotificationSetting,
   type PushState,
 } from "@campus/shared";
@@ -29,10 +29,21 @@ function Envelope() {
 }
 
 /**
- * Counts down to the next 6am (Lagos). The reminder button turns on push for this device and makes sure
- * the "new people" notification is on: the server sends it just after the day's suggestions are built.
+ * Counts down to the next batch (the time comes from the database: the last batch's time plus the refill hours, or the
+ * start of tomorrow once today's cap is reached). When it reaches zero it asks for a refresh, which builds the next batch.
+ * The reminder button turns on push for this device and makes sure the "picks are ready" notification is on.
  */
-export function CountdownCard({ userId }: { userId: string }) {
+export function CountdownCard({
+  userId,
+  nextBatchAt,
+  tomorrow,
+  onDue,
+}: {
+  userId: string;
+  nextBatchAt: string;
+  tomorrow: boolean;
+  onDue: () => void;
+}) {
   const [now, setNow] = useState<Date | null>(null);
   const [push, setPush] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,6 +59,18 @@ export function CountdownCard({ userId }: { userId: string }) {
   useEffect(() => {
     getPushState().then(setPush, () => setPush("unsupported"));
   }, []);
+
+  // When the time comes, ask for the next batch (once per countdown).
+  const left = now ? msUntil(nextBatchAt, now) : null;
+  // (If this phone's clock runs ahead of the server's, the answer is still "not yet": ask again every 30 seconds.)
+  const due = left === 0;
+  useEffect(() => {
+    if (!due) return;
+    onDue();
+    const t = window.setInterval(onDue, 30_000);
+    return () => window.clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only while the countdown is at zero
+  }, [due, nextBatchAt]);
 
   async function remind() {
     if (!VAPID_PUBLIC_KEY) return;
@@ -88,9 +111,9 @@ export function CountdownCard({ userId }: { userId: string }) {
           </h2>
           {/* The seconds change every second, so screen readers get the fixed sentence instead. */}
           <p className="font-display text-3xl leading-tight font-bold text-indigo tabular-nums dark:text-ink" aria-hidden>
-            {now ? formatCountdown(msUntilNextDrop(now)) : " "}
+            {now ? formatCountdown(left ?? 0) : " "}
           </p>
-          <p className="text-xs text-muted">{c.at}</p>
+          <p className="text-xs text-muted">{tomorrow ? c.atTomorrow : c.at}</p>
         </div>
       </div>
       {error && <ErrorNote>{error}</ErrorNote>}

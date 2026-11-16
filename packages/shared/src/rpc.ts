@@ -46,7 +46,13 @@ export const submitIdVerification = (sb: Client, path: string) =>
 
 export const getMyVerification = (sb: Client) => call<MyVerification | null>(sb, 'get_my_verification');
 
-export const getDailyFeed = (sb: Client) => call<DailyFeed>(sb, 'get_daily_feed');
+/**
+ * Today's people. Builds the next paced batch when the last one is finished and its time has come (needs migration
+ * 20261129000000_suggestion_batches.sql). Safe to call twice, or from two tabs: it never builds two batches at once.
+ */
+export const getMyFeed = (sb: Client) => call<DailyFeed>(sb, 'get_my_feed');
+/** The old name, kept so existing imports keep working. */
+export const getDailyFeed = getMyFeed;
 
 /** Needs migration 20261111000000_daily_question.sql. Null when there's no question today. */
 export const getDailyQuestion = (sb: Client) => call<DailyQuestion | null>(sb, 'get_daily_question');

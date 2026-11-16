@@ -61,7 +61,7 @@ Moderators **cannot** read chats. They only see the messages saved with a report
 
 ## Web push (notifications)
 
-Students get a notification for a new match, a new message, their daily picks (07:30 Lagos), a connection request, a verification result and a report result. It's standard web push (VAPID), sent by the `send-push` Edge Function and triggered by the database. No notification carries what anyone wrote. By default nothing personal is on a lock screen ("New message from a match"); with **Show message previews** on, only the other person's first name is added. Match, message, connection and daily-picks notifications are **dropped** during the student's quiet hours (default 23:00 to 07:00 Lagos, adjustable); verification and report results still go. Suspended and banned students get nothing. Wording lives in the function (`wording()` in `supabase/functions/send-push/index.ts`).
+Students get a notification for a new match, a new message, new picks (one morning push at 07:30 Lagos, and one when the next batch unlocks for students waiting on it), a connection request, a verification result and a report result. It's standard web push (VAPID), sent by the `send-push` Edge Function and triggered by the database. No notification carries what anyone wrote. By default nothing personal is on a lock screen ("New message from a match"); with **Show message previews** on, only the other person's first name is added. Match, message, connection and daily-picks notifications are **dropped** during the student's quiet hours (default 23:00 to 07:00 Lagos, adjustable); verification and report results still go. Suspended and banned students get nothing. Wording lives in the function (`wording()` in `supabase/functions/send-push/index.ts`).
 
 **One-time setup** (no CLI needed):
 
@@ -101,6 +101,10 @@ Until step 5 is done, the database does nothing about notifications and chat is 
 
 **What reaches who:** the toggles in Me → Notifications decide each kind per student (`user_settings`: daily picks, matches, messages, connection requests, updates and safety), plus quiet hours and previews. The database (`push_recipients`) applies them, so the rules are tested in one place. A device the push service reports as gone (404 or 410) is deleted from `push_tokens` automatically. Devices are saved and removed only through `register_push_subscription` and `remove_push_subscription`; a phone that changes hands moves to whoever is signed in.
 
+## Suggestion batches
+
+Picks are built when a student needs them, in paced batches, instead of one build at 05:00 UTC. Three settings in **Admin → Settings → Rules** control it: *People per batch* (default 5), *Hours between batches* (4) and *Most batches per student per day* (4, counted per Lagos day), so nobody sees more than their product per day. Run `migrations/20261129000000_suggestion_batches.sql` (after the push migration), then redeploy `send-push`. The migration removes the `daily-suggestions` and `push-daily-drop` cron jobs and adds `push-morning-picks` (07:30 Lagos), `push-new-picks` (every 15 minutes) and `suggestion-housekeeping`. **Admin → Insights → Suggestion pacing** shows the average batches used per active student per day, how many reach the cap (raise the cap if many do), and how often feeds come back empty and why (if "nobody new was available" is high, the pool is too small for these numbers: you need more students, not more batches).
+
 ## Typing indicator
 
 The chat's three-dot "typing" indicator travels on a **private Realtime broadcast channel** named `typing:<match id>`: nothing is stored and no message text is ever sent on it. Run `migrations/20261108000000_typing_realtime.sql` to allow it. The policies let only the two people in an active match join their own channel, using the same `is_match_member()` check the chat already relies on.
@@ -111,10 +115,12 @@ It is optional. Without the migration, joining the channel is refused, the dots 
 
 | Job | When | What it does |
 |---|---|---|
-| `generate_daily_suggestions()` | 05:00 (06:00 Lagos) | Picks 3 suggestions per student using shared interests, intent, course and recent activity, with a cap on how often one person is shown per day |
+| *(none: suggestions are built on demand)* | when a student opens Today | `get_my_feed()` builds a paced batch (see Suggestion batches below) |
 | `expire_quiet_matches()` | hourly | Ends matches where nobody said hi within 7 days |
 | `lift_expired_suspensions()` | every 10 min | Restores suspended accounts when the suspension ends |
-| `push_call({job: daily_drop})` | 06:30 (07:30 Lagos) | Notifies students whose daily picks are ready (outside the default quiet hours) |
+| `push_call({job: morning_picks})` | 06:30 (07:30 Lagos) | One push for students with no batch yet today (outside the default quiet hours) |
+| `push_call({job: new_picks})` | every 15 min | "Your new picks are ready", only to students who finished a batch whose next one just unlocked (once per batch, at most 2 a day) |
+| `suggestion_housekeeping()` | 03:10 | Trims the batch ledger and push log |
 | `push_announcements_if_due()` | every 5 min | Sends announcements whose time has come (and marks them sent) |
 
 ## When you add new functions
