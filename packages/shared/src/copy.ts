@@ -966,7 +966,15 @@ export const copy = {
       openChat: 'Open chat',
       rateLimited: 'That’s a lot of searches. Please try again in a little while.',
       tooManyPending: 'You have a lot of requests waiting. Give people some time to answer.',
-      needActive: 'Your profile needs to be active to connect. Check that it isn’t paused in Settings, and that you’re not in a couple.',
+      // Why Connect can't work for YOU (shown before you tap, and if a tap is refused). Nothing here is about the other person.
+      blocked: {
+        paused: 'Your profile is paused. Turn it back on in Settings.',
+        in_couple: 'You’re in Couples mode. Leave it first to connect.',
+        couple_pause: 'You’re taking a short break after Couples mode. You can connect again soon.',
+        not_active: 'Your account can’t do that right now.',
+      },
+      notEligible: 'You can’t connect with this person.',
+      tooManyRequests: 'Too many requests, try again later.',
       failed: 'We couldn’t search just now. Check your connection and try again.',
     },
     profile: {

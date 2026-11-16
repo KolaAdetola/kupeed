@@ -28,8 +28,17 @@ export function HandleResult({ card }: { card: HandleCard }) {
       else setSent(true);
     } catch (e) {
       const hint = e instanceof RpcError ? e.hint : undefined;
-      const notActive = e instanceof RpcError && e.code === "42501";
-      setError(hint === "too_many_pending" ? c.tooManyPending : hint === "rate_limited" ? c.rateLimited : notActive ? c.needActive : friendlyError(e, c.failed));
+      setError(
+        hint === "too_many_pending"
+          ? c.tooManyPending
+          : hint === "rate_limited"
+            ? c.tooManyRequests
+            : hint === "not_eligible"
+              ? c.notEligible
+              : hint && hint in c.blocked
+                ? c.blocked[hint as keyof typeof c.blocked]
+                : friendlyError(e, c.failed),
+      );
     } finally {
       setBusy(false);
     }
@@ -51,9 +60,17 @@ export function HandleResult({ card }: { card: HandleCard }) {
       <p className="text-sm text-muted">{c.sentNote}</p>
     </div>
   ) : (
-    <Button onClick={connect} disabled={busy}>
-      {busy ? c.sending : c.connect}
-    </Button>
+    <div className="flex flex-col gap-2">
+      {/* If Connect will be refused because of something on this student's side, say so now and don't let them tap it. */}
+      {card.connect_blocked && (
+        <p role="status" className="rounded-2xl bg-sunk p-3 text-sm font-semibold">
+          {c.blocked[card.connect_blocked]}
+        </p>
+      )}
+      <Button onClick={connect} disabled={busy || Boolean(card.connect_blocked)}>
+        {busy ? c.sending : c.connect}
+      </Button>
+    </div>
   );
 
   const meta = [card.course, card.year_level].filter(Boolean).join(" · ");

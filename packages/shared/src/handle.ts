@@ -50,7 +50,16 @@ export interface HandleCard {
   match_id: string | null;
   /** 'sent' also covers a request that was declined: the sender never learns the difference. */
   request: 'sent' | 'incoming' | null;
+  /** Something about YOU that makes Connect fail (known in advance, so the button can say why instead of failing). */
+  connect_blocked: ConnectBlocked | null;
 }
+
+/** What stops this student connecting: paused, in Couples mode, a short break after leaving it, or the account itself. */
+export type ConnectBlocked = 'paused' | 'in_couple' | 'couple_pause' | 'not_active';
+
+/** The reasons send_connection_request refuses, as hints on the error. Nothing about the other person is ever one of them. */
+export const CONNECT_ERROR_HINTS = ['paused', 'in_couple', 'couple_pause', 'not_active', 'not_eligible', 'rate_limited', 'too_many_pending'] as const;
+export type ConnectErrorHint = (typeof CONNECT_ERROR_HINTS)[number];
 
 export interface ConnectionRequest {
   id: string;
