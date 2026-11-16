@@ -10,7 +10,6 @@ import {
   birthDateProblem,
   earliestBirthDate,
   latestAdultBirthDate,
-  showMeLabels,
   yearLabels,
   type Gender,
   type MyProfile,
@@ -29,6 +28,7 @@ export function BasicsStep({
   birthDateLocked,
   maxAge = DEFAULT_MAX_AGE,
   yearLocked = false,
+  genderLocked = false,
   allowedYears,
   onNotify,
   notified = false,
@@ -41,6 +41,8 @@ export function BasicsStep({
   maxAge?: number;
   /** The year level can't be edited here (Edit profile): it's locked after setup. */
   yearLocked?: boolean;
+  /** Gender is locked after setup (Edit profile): changing it goes through support. */
+  genderLocked?: boolean;
   /** The year levels that are open right now. Left out, every level is shown as open. */
   allowedYears?: YearLevel[];
   /** "Notify me when it opens" for a level that's closed (onboarding only). */
@@ -52,11 +54,6 @@ export function BasicsStep({
   const problem = birthDateLocked ? null : birthDateProblem(draft.birthDate, maxAge);
 
   const closed = allowedYears ? closedLevels(allowedYears) : [];
-
-  function toggleShowMe(g: Gender) {
-    const next = draft.showMe.includes(g) ? draft.showMe.filter((x) => x !== g) : [...draft.showMe, g];
-    onChange({ showMe: next });
-  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -93,21 +90,16 @@ export function BasicsStep({
         )}
       </Field>
 
-      <ChoiceGroup legend={c.gender}>
-        {GENDERS.map((g) => (
-          <Chip key={g} selected={draft.gender === g} onClick={() => onChange({ gender: g })}>
-            {genderLabels[g]}
-          </Chip>
-        ))}
-      </ChoiceGroup>
-
-      <ChoiceGroup legend={c.showMe}>
-        {GENDERS.map((g) => (
-          <Chip key={g} selected={draft.showMe.includes(g)} onClick={() => toggleShowMe(g)}>
-            {showMeLabels[g]}
-          </Chip>
-        ))}
-      </ChoiceGroup>
+      <div className="flex flex-col gap-2">
+        <ChoiceGroup legend={c.gender}>
+          {GENDERS.map((g) => (
+            <Chip key={g} selected={draft.gender === g} disabled={genderLocked} onClick={() => onChange({ gender: g })}>
+              {genderLabels[g]}
+            </Chip>
+          ))}
+        </ChoiceGroup>
+        <p className="text-sm text-muted">{genderLocked ? c.genderLocked : c.genderHelper}</p>
+      </div>
 
       <Field label={c.course} htmlFor="course">
         <select

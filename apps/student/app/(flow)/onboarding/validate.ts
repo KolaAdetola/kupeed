@@ -19,7 +19,6 @@ export const STEP_FOR_MISSING: Record<string, number> = {
   first_name: 1,
   birth_date: 1,
   gender: 1,
-  show_me: 1,
   course: 1,
   year_level: 1,
   year_level_closed: 1,
@@ -52,7 +51,6 @@ export function isStepComplete(
         Boolean(d.birthDate) &&
         (birthLocked || birthDateProblem(d.birthDate, maxAge) === null) &&
         d.gender !== null &&
-        d.showMe.length > 0 &&
         d.courseId !== null &&
         d.yearLevel !== null
       );

@@ -43,7 +43,6 @@ export interface MyProfile {
   firstName: string;
   birthDate: string;
   gender: Gender | null;
-  showMe: Gender[];
   courseId: string | null;
   yearLevel: YearLevel | null;
   hallId: string | null;
@@ -115,7 +114,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     sb
       .from('profiles')
       .select(
-        'campus_id, first_name, gender, show_me, course_id, year_level, hall_id, show_hall, show_year, intent, handle, banner_kind, banner_value, onboarding_completed_at',
+        'campus_id, first_name, gender, course_id, year_level, hall_id, show_hall, show_year, intent, handle, banner_kind, banner_value, onboarding_completed_at',
       )
       .eq('id', uid)
       .single(),
@@ -138,7 +137,6 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     firstName: p.first_name ?? '',
     birthDate: priv.data?.birth_date ?? '',
     gender: p.gender,
-    showMe: p.show_me ?? [],
     courseId: p.course_id,
     yearLevel: p.year_level,
     hallId: p.hall_id,
@@ -195,7 +193,6 @@ export async function saveBasics(
     firstName: string;
     birthDate: string | null; // null = leave the stored birth date alone (locked after setup)
     gender: Gender;
-    showMe: Gender[];
     courseId: string;
     yearLevel: YearLevel | null; // null = leave it alone (the year is locked after setup)
   },
@@ -210,7 +207,6 @@ export async function saveBasics(
     .update({
       first_name: v.firstName.trim(),
       gender: v.gender,
-      show_me: v.showMe,
       course_id: v.courseId,
     })
     .eq('id', userId);

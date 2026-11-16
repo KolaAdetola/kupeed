@@ -225,7 +225,8 @@ export const copy = {
       birthdayNote: 'You must be 18 or older. We only ever show your age, never your birthday.',
       birthdayLocked: 'Contact support to change this',
       gender: 'I am a',
-      showMe: 'I’d like to meet',
+      genderHelper: 'Kupeed currently matches women and men.',
+      genderLocked: 'Your gender is locked after setup. Contact support to change it.',
       course: 'Course',
       coursePlaceholder: 'Pick your course',
       year: 'Year',
@@ -419,7 +420,6 @@ export const copy = {
       age: 'Age',
       birthday: 'Birthday',
       gender: 'I am a',
-      showMe: 'Interested in',
       course: 'Course',
       year: 'Year',
       notSet: 'Not set',
@@ -2068,11 +2068,6 @@ export const adminCopy = {
 export const genderLabels = {
   woman: 'Woman',
   man: 'Man',
-} as const;
-
-export const showMeLabels = {
-  woman: 'Women',
-  man: 'Men',
 } as const;
 
 export const yearLabels = {

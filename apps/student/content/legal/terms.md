@@ -11,6 +11,8 @@ You can use Kupeed only if you are:
 
 You may have one account. Tell us the truth about who you are, including your name, photos and details. Do not pretend to be someone else.
 
+Kupeed currently matches women and men. When you set up your profile you choose whether you are a woman or a man, and you are shown to, and can match with, people of the other gender. You cannot change this yourself after setup. Contact support if it needs correcting.
+
 ## 2. Verification
 
 You are only shown to other students, and only see them, once we have verified you. Verification uses your school email or a photo of your student ID, checked by a person. If we cannot verify you, you cannot use the matching features.

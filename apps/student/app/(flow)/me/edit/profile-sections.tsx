@@ -7,7 +7,6 @@ import {
   copy,
   genderLabels,
   intentLabels,
-  showMeLabels,
   yearLabels,
   type MyProfile,
   type OnboardingCatalog,
@@ -85,7 +84,6 @@ function summaryFor(key: SectionKey, profile: MyProfile, catalog: OnboardingCata
               [s.firstName, profile.firstName || s.notSet],
               [s.age, ageOf(profile.birthDate) ?? s.notSet],
               [s.gender, profile.gender ? genderLabels[profile.gender] : s.notSet],
-              [s.showMe, profile.showMe.length ? profile.showMe.map((g) => showMeLabels[g]).join(", ") : s.notSet],
               [s.course, course ?? s.notSet],
               [s.year, profile.yearLevel ? yearLabels[profile.yearLevel] : s.notSet],
             ]}

@@ -149,6 +149,10 @@ export const landing = {
         q: 'When does Kupeed launch?',
         a: 'We’re opening school by school, starting with Nile University. Join the waitlist, choose your school, and we’ll email you the moment it opens there. Waitlist members get in first.',
       },
+      {
+        q: 'Who does Kupeed match?',
+        a: 'Kupeed currently matches women and men. When you set up your profile you choose whether you’re a woman or a man, and you’re shown to people of the other gender.',
+      },
       { q: 'Is it free?', a: 'Joining Kupeed is free. If that ever changes, we’ll tell you before it does.' },
       {
         q: 'Is it only for dating?',

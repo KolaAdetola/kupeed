@@ -114,11 +114,10 @@ function DraftSheet({
           firstName: d.firstName,
           birthDate: null,
           gender: d.gender!,
-          showMe: d.showMe,
           courseId: d.courseId!,
           yearLevel: null, // the year is locked after setup
         });
-        onSaved({ firstName: d.firstName.trim(), gender: d.gender, showMe: d.showMe, courseId: d.courseId });
+        onSaved({ firstName: d.firstName.trim(), gender: d.gender, courseId: d.courseId });
         break;
       case "intent":
         await saveIntent(sb, d.userId, d.intent!);
@@ -143,7 +142,7 @@ function DraftSheet({
 
   return (
     <SectionSheet title={c.sections[section]} canSave={isStepComplete(STEP_FOR[section], draft, { birthLocked: true })} onSave={save} onClose={onClose}>
-      {section === "basics" && <BasicsStep draft={draft} catalog={catalog} birthDateLocked yearLocked onChange={patch} />}
+      {section === "basics" && <BasicsStep draft={draft} catalog={catalog} birthDateLocked yearLocked genderLocked onChange={patch} />}
       {section === "intent" && <IntentStep draft={draft} catalog={catalog} onChange={patch} />}
       {section === "stickers" && <StickersStep draft={draft} catalog={catalog} onChange={patch} />}
       {section === "prompts" && <PromptsStep draft={draft} catalog={catalog} onChange={patch} />}

@@ -145,7 +145,6 @@ export function OnboardingFlow() {
           firstName: d.firstName,
           birthDate: d.birthDate,
           gender: d.gender!,
-          showMe: d.showMe,
           courseId: d.courseId!,
           yearLevel: d.yearLevel!,
         });
