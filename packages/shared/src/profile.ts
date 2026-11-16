@@ -48,6 +48,8 @@ export interface MyProfile {
   hallId: string | null;
   showHall: boolean;
   showYear: boolean;
+  /** user_settings.show_age: "Show my age on my profile" (on by default). */
+  showAge: boolean;
   intent: Intent | null;
   /** Their @handle without the @, as typed so far during setup (null until chosen). */
   handle: string | null;
@@ -60,7 +62,10 @@ export interface MyProfile {
 export interface OnboardingCatalog {
   courses: { id: string; name: string; faculty: string | null }[];
   halls: { id: string; name: string }[];
-  interests: { id: number; slug: string; label: string; category: string | null }[];
+  /** Active tags only, in admin order. Archived tags a student still has aren't here, so saving drops them. */
+  interests: { id: number; slug: string; label: string; category: string | null; emoji?: string | null; category_id?: number | null }[];
+  /** The picker's groups, in admin order (empty before migration 20261205000000_interest_tags_admin.sql). */
+  categories: { id: number; label: string }[];
   questions: { id: number; text: string }[];
 }
 
@@ -110,7 +115,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
   if (!auth.user) throw new RpcError('Please sign in again', '28000');
   const uid = auth.user.id;
 
-  const [profile, priv, photos, interests, prompts] = await Promise.all([
+  const [profile, priv, photos, interests, prompts, settings] = await Promise.all([
     sb
       .from('profiles')
       .select(
@@ -126,6 +131,8 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
       .order('position'),
     sb.from('profile_interests').select('interest_id').eq('user_id', uid),
     sb.from('profile_prompts').select('position, question_id, answer').eq('user_id', uid).order('position'),
+    // Before migration 20261204000000_show_age.sql the column doesn't exist: treat that as "shown", the old behaviour.
+    sb.from('user_settings').select('show_age').eq('user_id', uid).maybeSingle(),
   ]);
   for (const r of [profile, priv, photos, interests, prompts]) fail(r.error);
 
@@ -142,6 +149,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     hallId: p.hall_id,
     showHall: p.show_hall,
     showYear: p.show_year,
+    showAge: settings.error ? true : (settings.data as { show_age?: boolean } | null)?.show_age !== false,
     intent: p.intent,
     handle: p.handle ?? null,
     banner: p.banner_kind ? { kind: p.banner_kind, value: p.banner_value } : DEFAULT_BANNER,
@@ -168,18 +176,28 @@ export async function loadOnboardingCatalog(sb: Client, campusId: string | null)
     ? sb.from('halls').select('id, name').eq('campus_id', campusId).order('name')
     : Promise.resolve({ data: [], error: null });
 
-  const [c, h, i, q] = await Promise.all([
+  const [c, h, i, q, cats] = await Promise.all([
     courses,
     halls,
-    sb.from('interest_tags').select('id, slug, label, category').eq('is_active', true).order('sort'),
+    sb.from('interest_tags').select('id, slug, label, category, emoji, category_id').eq('status', 'active').order('sort_order'),
     sb.from('prompt_questions').select('id, text').eq('is_active', true).order('sort'),
+    sb.from('interest_categories').select('id, label').order('sort_order'),
   ]);
-  for (const r of [c, h, i, q]) fail(r.error);
+  for (const r of [c, h, q]) fail(r.error);
+
+  // Before the interest-tags migration the new columns don't exist: fall back to the old shape, ungrouped.
+  let interests: OnboardingCatalog['interests'] = i.data ?? [];
+  if (i.error) {
+    const old = await sb.from('interest_tags').select('id, slug, label, category').eq('is_active', true).order('sort');
+    fail(old.error);
+    interests = old.data ?? [];
+  }
 
   return {
     courses: c.data ?? [],
     halls: h.data ?? [],
-    interests: i.data ?? [],
+    interests,
+    categories: cats.error ? [] : (cats.data ?? []),
     questions: q.data ?? [],
   };
 }
@@ -224,17 +242,29 @@ export async function saveIntent(sb: Client, userId: string, intent: Intent) {
 export async function savePrivacy(
   sb: Client,
   userId: string,
-  v: { hallId: string | null; showHall: boolean; showYear: boolean },
+  v: { hallId: string | null; showHall: boolean; showYear: boolean; showAge?: boolean },
 ) {
   const { error } = await sb
     .from('profiles')
     .update({ hall_id: v.hallId, show_hall: v.showHall, show_year: v.showYear })
     .eq('id', userId);
   fail(error);
+  if (v.showAge !== undefined) {
+    const { error: e } = await sb.from('user_settings').update({ show_age: v.showAge }).eq('user_id', userId);
+    fail(e);
+  }
 }
 
-/** Adds and removes only what changed. Removing first keeps us under the 8-sticker limit. */
-export async function saveInterests(sb: Client, userId: string, next: number[]) {
+/**
+ * Adds and removes only what changed. Removing first keeps us under the 8-sticker limit.
+ * Pass `available` (the catalog's active ids) and anything else in `next` (a tag an admin archived) is dropped here: a
+ * student keeps an archived tag until they next save their interests.
+ */
+export async function saveInterests(sb: Client, userId: string, next: number[], available?: number[]) {
+  if (available) {
+    const ok = new Set(available);
+    next = next.filter((id) => ok.has(id));
+  }
   const { data, error } = await sb.from('profile_interests').select('interest_id').eq('user_id', userId);
   fail(error);
   const current = new Set((data ?? []).map((r) => r.interest_id as number));
@@ -273,6 +303,28 @@ export async function savePrompts(sb: Client, userId: string, prompts: MyPrompt[
 
 // ---- Photos -------------------------------------------------------------
 
+/** SHA-256 of the exact bytes we upload, as hex. Stored as profile_photos.content_hash so the same photo can't be added twice. */
+export async function photoHash(blob: Blob): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Thrown (hint 'duplicate_photo') when this student already has a photo with the same bytes. */
+function duplicatePhoto() {
+  return new RpcError('You’ve already added this photo.', '23505', 'duplicate_photo');
+}
+
+async function assertNotDuplicate(sb: Client, userId: string, hash: string, exceptId?: string) {
+  let q = sb.from('profile_photos').select('id').eq('user_id', userId).eq('content_hash', hash);
+  if (exceptId) q = q.neq('id', exceptId);
+  const { data, error } = await q.limit(1);
+  fail(error);
+  if (data?.length) throw duplicatePhoto();
+}
+
+const isHashClash = (e: { code?: string; message?: string } | null) =>
+  Boolean(e && e.code === '23505' && (e.message ?? '').includes('profile_photos_hash_uq'));
+
 /** A picked file is compressed as before; an already-cropped photo (from the cropper) is used as it is. */
 async function toUpload(input: File | CroppedUpload) {
   if (!(input instanceof Blob)) return { full: input.full, thumb: input.thumb ?? (await compressImage(input.full.blob, { maxEdge: 320, quality: 0.7 })) };
@@ -288,6 +340,9 @@ async function toUpload(input: File | CroppedUpload) {
  */
 export async function addPhoto(sb: Client, userId: string, input: File | CroppedUpload, position: number): Promise<MyPhoto> {
   const { full, thumb } = await toUpload(input);
+  // Same bytes as a photo you already have: say so before uploading anything. The unique index is the real guard.
+  const hash = await photoHash(full.blob);
+  await assertNotDuplicate(sb, userId, hash);
   const path = ownedPath(userId, full.ext);
   const thumbPath = ownedPath(userId, thumb.ext);
 
@@ -309,11 +364,13 @@ export async function addPhoto(sb: Client, userId: string, input: File | Cropped
       position,
       width: full.width,
       height: full.height,
+      content_hash: hash,
     })
     .select('id, storage_path, thumb_path, position')
     .single();
   if (error || !data) {
     await bucket.remove([path, thumbPath]);
+    if (isHashClash(error)) throw duplicatePhoto();
     throw new RpcError(error?.message ?? 'Could not save the photo', error?.code, error?.hint ?? undefined);
   }
   return { id: data.id, path: data.storage_path, thumb: data.thumb_path, position: data.position };
@@ -326,6 +383,8 @@ export async function addPhoto(sb: Client, userId: string, input: File | Cropped
  */
 export async function replacePhoto(sb: Client, userId: string, photo: MyPhoto, input: CroppedUpload): Promise<MyPhoto> {
   const { full, thumb } = await toUpload(input);
+  const hash = await photoHash(full.blob);
+  await assertNotDuplicate(sb, userId, hash, photo.id);
   const path = ownedPath(userId, full.ext);
   const thumbPath = ownedPath(userId, thumb.ext);
   const bucket = sb.storage.from(BUCKETS.photos);
@@ -338,12 +397,13 @@ export async function replacePhoto(sb: Client, userId: string, photo: MyPhoto, i
   }
   const { data, error } = await sb
     .from('profile_photos')
-    .update({ storage_path: path, thumb_path: thumbPath, width: full.width, height: full.height, status: 'approved' })
+    .update({ storage_path: path, thumb_path: thumbPath, width: full.width, height: full.height, status: 'approved', content_hash: hash })
     .eq('id', photo.id)
     .select('id, storage_path, thumb_path, position')
     .single();
   if (error || !data) {
     await bucket.remove([path, thumbPath]);
+    if (isHashClash(error)) throw duplicatePhoto();
     throw new RpcError(error?.message ?? 'Could not save the photo', error?.code, error?.hint ?? undefined);
   }
   // The row now points at the new files: the old ones can go.

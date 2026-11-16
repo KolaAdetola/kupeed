@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BadgeCheck, BarChart3, Building2, Flag, LayoutGrid, LogOut, Mail, Settings, Users } from "lucide-react";
+import { BadgeCheck, BarChart3, Building2, Flag, LayoutGrid, LogOut, Mail, Settings, Sparkles, Tags, Users } from "lucide-react";
 import { APP_NAME, type StaffRole } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
@@ -21,6 +21,9 @@ const NAV: { href: string; label: string; icon: typeof LayoutGrid; roles: StaffR
   { href: "/campuses", label: "Campuses", icon: Building2, roles: ["admin", "campus_rep"] },
   // The waitlist holds email addresses, so only admins see it in the menu (and the database only answers admins).
   { href: "/waitlist", label: "Waitlist", icon: Mail, roles: ["admin"] },
+  // Interest tags: admins only (the database refuses everyone else too).
+  { href: "/interest-tags", label: "Interest tags", icon: Tags, roles: ["admin"] },
+  { href: "/vibe-questions", label: "Vibe questions", icon: Sparkles, roles: ["admin"] },
   { href: "/settings", label: "Settings", icon: Settings, roles: ALL },
 ];
 

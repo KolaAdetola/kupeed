@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
 import { motion } from "motion/react";
 import { BookOpen, GraduationCap, Heart, Home, X } from "lucide-react";
-import { intentLabels, type ProfileCard } from "@campus/shared";
+import { copy, intentLabels, type ProfileCard } from "@campus/shared";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { haptic } from "@/lib/motion";
 import { Sticker, VerifiedBadge, cx } from "@/components/ui";
 import { Banner } from "@/components/profile-view/banner";
+import { usePhotoViewer } from "@/components/photo-viewer/photo-viewer";
 
 /**
  * One person's card: photo, basics, shared stickers, intent and prompts. `expanded` is the
@@ -18,14 +18,17 @@ export function ProfileArticle({
   profile,
   expanded,
   hideShared = false,
+  sharedAnswer,
 }: {
   profile: ProfileCard;
   expanded: boolean;
+  /** One questionnaire answer you both picked (feed cards only). Never more than one. */
+  sharedAnswer?: { question: string; answer: string };
   /** Skip the "in common" row: when someone previews their own card, everything is in common with themselves. */
   hideShared?: boolean;
 }) {
-  const [photoIndex, setPhotoIndex] = useState(0);
-  const photo = profile.photos[photoIndex];
+  const photo = profile.photos[0];
+  const viewer = usePhotoViewer(profile.first_name);
 
   const interests = profile.interests ?? [];
   const shared = hideShared ? [] : interests.filter((i) => i.shared);
@@ -47,18 +50,21 @@ export function ProfileArticle({
         {profile.photos.length > 1 && (
           <div className="absolute inset-x-3 top-3 flex gap-1" aria-hidden>
             {profile.photos.map((p, i) => (
-              <span key={p.path} className={cx("h-1 flex-1 rounded-full", i === photoIndex ? "bg-card" : "bg-card/40")} />
+              <span key={p.path} className={cx("h-1 flex-1 rounded-full", i === 0 ? "bg-card" : "bg-card/40")} />
             ))}
           </div>
         )}
-        {profile.photos.length > 1 && (
+        {profile.photos.length > 0 && (
+          // Tap the photo to open every photo full screen (swipe between them there).
           <button
             type="button"
-            aria-label="Next photo"
-            onClick={() => setPhotoIndex((i) => (i + 1) % profile.photos.length)}
-            className="absolute inset-y-0 right-0 w-1/2"
+            aria-label={copy.photoViewer.open(profile.first_name)}
+            aria-haspopup="dialog"
+            onClick={(e) => viewer.open(profile.photos, 0, e.currentTarget)}
+            className="absolute inset-0"
           />
         )}
+        {viewer.viewer}
 
         {profile.verified && (
           <span className="absolute top-6 left-3">
@@ -71,9 +77,16 @@ export function ProfileArticle({
       </div>
 
       <div className="flex flex-col gap-3 p-5">
+        {sharedAnswer && (
+          <p className="self-start rounded-full bg-sunny-tint px-3 py-1 text-sm font-bold text-ink-fixed">
+            <span aria-hidden>✨ </span>
+            {copy.vibe.sharedOnCard(sharedAnswer.answer)}
+          </p>
+        )}
         <div className="flex flex-wrap items-baseline gap-x-2">
           <h2 className="font-display text-2xl font-semibold">
-            {profile.first_name}, {profile.age}
+            {profile.first_name}
+            {profile.age != null && `, ${profile.age}`}
           </h2>
           <span className="text-sm font-semibold text-muted">
             {[profile.course, profile.year_level].filter(Boolean).join(" · ")}

@@ -41,7 +41,8 @@ export interface Banner {
 export interface ProfileCard {
   user_id: string;
   first_name: string;
-  age: number;
+  /** Null when the student turned off "Show my age on my profile". */
+  age: number | null;
   course: string | null;
   year_level: YearLevel | null; // null when hidden by the owner
   hall: string | null; // null unless the owner shows it
@@ -57,7 +58,8 @@ export interface ProfileCard {
 export interface FeedCard {
   suggestion_id: string;
   rank: number;
-  reasons: { shared_interests: number; same_intent: boolean; same_course: boolean };
+  /** shared_answer: at most ONE questionnaire answer you both picked (migration 20261206000000_vibe_questions.sql). */
+  reasons: { shared_interests: number; same_intent: boolean; same_course: boolean; shared_answer?: { question: string; answer: string } };
   profile: ProfileCard;
 }
 
@@ -102,6 +104,22 @@ export interface MatchSummary {
     created_at: string;
   } | null;
   unread: number;
+}
+
+/** A match that ended (unmatched, blocked by you, expired…) but that you can still read. No message preview on purpose. */
+export interface PastChat {
+  match_id: string;
+  ended_at: string;
+  last_message_at: string | null;
+  other: ProfileCard;
+}
+
+/** What the chat screen opens: an active chat, or a read-only past chat. */
+export interface ChatInfo {
+  match_id: string;
+  ended: boolean;
+  ended_at: string | null;
+  other: ProfileCard;
 }
 
 export interface MyVerification {

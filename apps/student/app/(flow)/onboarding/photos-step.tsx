@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, X } from "lucide-react";
-import { BUCKETS, MAX_PHOTOS, MIN_PHOTOS, PHOTO_FRAMES, addPhoto, copy, removePhoto, replacePhoto, type CroppedUpload, type MyPhoto } from "@campus/shared";
+import { BUCKETS, MAX_PHOTOS, MIN_PHOTOS, PHOTO_FRAMES, RpcError, addPhoto, copy, removePhoto, replacePhoto, type CroppedUpload, type MyPhoto } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { ErrorNote, cx } from "@/components/ui";
@@ -37,6 +37,13 @@ export function PhotosStep({
   const [gen, setGen] = useState(0);
 
   const sorted = [...photos].sort((a, b) => a.position - b.position);
+  // The newest list, for code that finishes after a re-render (a slow upload must not append to an old copy of the list).
+  const latest = useRef(sorted);
+  useEffect(() => {
+    latest.current = [...photos].sort((a, b) => a.position - b.position);
+  }, [photos]);
+  // One save at a time, checked synchronously: state alone lets a double tap start two uploads of the same photo.
+  const inFlight = useRef(false);
 
   /** Picked files wait in a queue and each one goes through the crop screen before anything is uploaded. */
   function pick(files: FileList | null) {
@@ -55,23 +62,35 @@ export function PhotosStep({
   }
 
   async function useCropped(upload: CroppedUpload) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
       if (adjusting) {
         const fresh = await replacePhoto(getSupabase(), userId, adjusting.photo, upload);
-        onChange(sorted.map((p) => (p.id === fresh.id ? fresh : p)));
+        latest.current = latest.current.map((p) => (p.id === fresh.id ? fresh : p));
+        onChange(latest.current);
         setAdjusting(null);
       } else {
-        const photo = await addPhoto(getSupabase(), userId, upload, sorted.length);
-        onChange([...sorted, photo]);
+        const photo = await addPhoto(getSupabase(), userId, upload, latest.current.length);
+        latest.current = [...latest.current, photo];
+        onChange(latest.current);
         setQueue((q) => q.slice(1));
       }
-    } catch {
-      setError(c.failed);
-      setQueue([]);
-      setAdjusting(null);
+    } catch (e) {
+      if (e instanceof RpcError && e.hint === "duplicate_photo") {
+        // Nothing was uploaded. Skip this one and carry on with any other photos still waiting.
+        setError(c.duplicate);
+        if (adjusting) setAdjusting(null);
+        else setQueue((q) => q.slice(1));
+      } else {
+        setError(c.failed);
+        setQueue([]);
+        setAdjusting(null);
+      }
     } finally {
+      inFlight.current = false;
       swapping.current = false;
       setBusy(false);
     }
@@ -96,13 +115,17 @@ export function PhotosStep({
   const croppingPosition = adjusting ? adjusting.photo.position : sorted.length;
 
   async function remove(photo: MyPhoto) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setBusy(true);
     setError(null);
     try {
-      onChange(await removePhoto(getSupabase(), photo, sorted));
+      latest.current = await removePhoto(getSupabase(), photo, latest.current);
+      onChange(latest.current);
     } catch {
       setError(c.failed);
     } finally {
+      inFlight.current = false;
       setBusy(false);
     }
   }

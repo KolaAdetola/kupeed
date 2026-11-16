@@ -184,7 +184,7 @@ export function TodayFeed() {
               >
                 {/* Opening "See more" is a view transition: the card grows into the full profile in place. */}
                 <ViewTransition name={`profile-${card.profile.user_id}`} default="none" update="profile-morph">
-                  <ProfileArticle profile={card.profile} expanded={expanded} />
+                  <ProfileArticle profile={card.profile} expanded={expanded} sharedAnswer={card.reasons?.shared_answer} />
                 </ViewTransition>
                 {leaving === "interested" && <HeartStamp />}
               </motion.div>

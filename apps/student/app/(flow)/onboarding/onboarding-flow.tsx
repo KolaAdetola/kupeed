@@ -153,7 +153,7 @@ export function OnboardingFlow() {
         await saveIntent(sb, d.userId, d.intent!);
         break;
       case 3:
-        await saveInterests(sb, d.userId, d.interestIds);
+        await saveInterests(sb, d.userId, d.interestIds, catalog.interests.map((t) => t.id));
         break;
       case 4: {
         const kept = answeredPrompts(d);
@@ -162,7 +162,7 @@ export function OnboardingFlow() {
         break;
       }
       case 5:
-        await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear });
+        await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear, showAge: d.showAge });
         break;
       case 6: {
         const handle = normalizeHandle(d.handle ?? "");
@@ -195,7 +195,8 @@ export function OnboardingFlow() {
       const res = await completeOnboarding(getSupabase());
       if (res.ok) {
         markPushMoment(); // finishing setup is a good moment to offer notifications (asked softly, a few seconds later)
-        const destination = res.verification_status === "verified" ? "/today" : "/verify";
+        // Verified: offer the optional "Your vibe" questions first (one tap skips straight to Today).
+        const destination = res.verification_status === "verified" ? "/me/vibe?from=setup" : "/verify";
         router.replace(destination);
         router.refresh();
         return;

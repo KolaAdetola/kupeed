@@ -6,8 +6,8 @@ import {
   RpcError,
   clearReaction,
   getMatchGames,
+  getChat,
   getMatchMeetups,
-  getMyMatches,
   loadMessage,
   loadMessages,
   loadMessagesByIds,
@@ -21,7 +21,7 @@ import {
   type ChatReaction,
   type ConversationStarter,
   type GameSession,
-  type MatchSummary,
+  type ChatInfo,
   type MeetupPlan,
 } from "@campus/shared";
 import type { RealtimeChannel } from "@supabase/supabase-js";
@@ -46,7 +46,9 @@ function sameReaction(a: Pick<ChatReaction, "message_id" | "user_id">, b: Pick<C
 export function useChat(matchId: string) {
   const [status, setStatus] = useState<ChatStatus>("loading");
   const [me, setMe] = useState<string | null>(null);
-  const [match, setMatch] = useState<MatchSummary | null>(null);
+  const [match, setMatch] = useState<ChatInfo | null>(null);
+  // A past chat (the match ended): it can be read, reported or deleted for yourself, but nothing can be sent or changed.
+  const ended = match?.ended ?? false;
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [reactions, setReactions] = useState<ChatReaction[]>([]);
   const [hasMore, setHasMore] = useState(false);
@@ -127,9 +129,9 @@ export function useChat(matchId: string) {
       meRef.current = data.user.id;
       setMe(data.user.id);
 
-      const found = (await getMyMatches(sb)).find((m) => m.match_id === matchId) ?? null;
+      const found = await getChat(sb, matchId);
       if (!found) {
-        setStatus("ended"); // unmatched, blocked, expired or not yours: all look the same from here
+        setStatus("ended"); // deleted for you, removed by a block, or not yours: all look the same from here
         return;
       }
       requestSignedUrls([found.other.photos[0]?.thumb ?? found.other.photos[0]?.path]);
@@ -143,7 +145,7 @@ export function useChat(matchId: string) {
       refreshPlans();
       refreshGames();
       setStatus("ready");
-      markSeen();
+      if (!found.ended) markSeen();
     } catch {
       setStatus("error");
     }
@@ -188,8 +190,14 @@ export function useChat(matchId: string) {
         const u = p.new as Pick<ChatMessage, "id" | "read_at">;
         setMessages((cur) => cur.map((x) => (x.id === u.id ? { ...x, read_at: u.read_at ?? x.read_at } : x)));
       })
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, (p) => {
-        if ((p.new as { ended_at: string | null }).ended_at) setStatus("ended");
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "matches", filter: `id=eq.${matchId}` }, () => {
+        // Ended (it becomes a past chat, or disappears for someone who was blocked) or re-opened: ask the server which.
+        getChat(sb, matchId)
+          .then((info) => {
+            if (!info) setStatus("ended");
+            else setMatch(info);
+          })
+          .catch(() => {});
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "meetup_plans", filter: `match_id=eq.${matchId}` }, () => {
         refreshPlans(); // accepted, declined or cancelled by the other person
@@ -343,6 +351,7 @@ export function useChat(matchId: string) {
     status,
     me,
     match,
+    ended,
     messages,
     settledIds,
     peerTyping,

@@ -5,7 +5,9 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BadgeCheck, CalendarHeart, Lock, MessageCircle, Shield } from "lucide-react";
-import { copy, type ChatMessage, type ConversationStarter } from "@campus/shared";
+import { copy, getProfileCard, type ChatMessage, type ConversationStarter } from "@campus/shared";
+import { usePhotoViewer } from "@/components/photo-viewer/photo-viewer";
+import { getSupabase } from "@/lib/supabase/client";
 import { ProfilePhoto } from "@/components/profile-photo";
 import { Button, ErrorNote, Spinner, buttonClass, cx } from "@/components/ui";
 import { Composer } from "./composer";
@@ -33,8 +35,34 @@ const GROUP_GAP_MS = 5 * 60 * 1000;
 export function ChatRoom({ matchId }: { matchId: string }) {
   const router = useRouter();
   const chat = useChat(matchId);
-  const { match, messages, me } = chat;
+  const { match, messages, me, ended } = chat;
   const { pose } = usePose();
+  const viewer = usePhotoViewer(match?.other.first_name ?? "");
+  /** The header avatar opens their photos. The chat only knows the main one, so the rest load in once it's open. */
+  function openPhotos(el: HTMLElement) {
+    if (!match?.other.photos.length) return;
+    viewer.open(match.other.photos, 0, el);
+    if (!ended) {
+      getProfileCard(getSupabase(), match.other.user_id)
+        .then((full) => full?.photos?.length && viewer.update(full.photos))
+        .catch(() => {});
+    }
+  }
+  const avatar = match ? (
+    match.other.photos.length ? (
+      <button
+        type="button"
+        aria-label={copy.photoViewer.open(match.other.first_name)}
+        aria-haspopup="dialog"
+        onClick={(e) => openPhotos(e.currentTarget)}
+        className="shrink-0 rounded-full"
+      >
+        <ProfilePhoto photo={match.other.photos[0]} className="size-12 rounded-full" />
+      </button>
+    ) : (
+      <ProfilePhoto photo={match.other.photos[0]} className="size-12 rounded-full" />
+    )
+  ) : null;
   const [safetyOpen, setSafetyOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [planning, setPlanning] = useState(false);
@@ -101,18 +129,30 @@ export function ChatRoom({ matchId }: { matchId: string }) {
       </Link>
       {match && (
         <>
-          {/* Tapping the photo or name opens their full profile and banner. */}
-          <Link
-            href={`/matches/${matchId}/profile`}
-            aria-label={copy.profileView.openProfile(match.other.first_name)}
-            className="flex min-w-0 flex-1 items-center gap-3"
-          >
-            <ProfilePhoto photo={match.other.photos[0]} className="size-12 rounded-full" />
-            <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-xl font-bold text-indigo dark:text-ink">
-              <span className="truncate">{match.other.first_name}</span>
-              {match.other.verified && <BadgeCheck aria-label={c.verified} className="size-5 shrink-0 fill-mint text-ink-fixed" />}
-            </h1>
-          </Link>
+          {ended ? (
+            // A past chat: their profile isn't open to you any more, so the header is just their name.
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+              {avatar}
+              <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-xl font-bold text-indigo dark:text-ink">
+                <span className="truncate">{match.other.first_name}</span>
+              </h1>
+            </div>
+          ) : (
+            /* The photo opens their photos full screen; the name opens their full profile and banner. */
+            <div className="flex min-w-0 flex-1 items-center gap-3">
+            {avatar}
+            <Link
+              href={`/matches/${matchId}/profile`}
+              aria-label={copy.profileView.openProfile(match.other.first_name)}
+              className="flex min-h-12 min-w-0 flex-1 items-center"
+            >
+              <h1 className="flex min-w-0 flex-1 items-center gap-1.5 font-display text-xl font-bold text-indigo dark:text-ink">
+                <span className="truncate">{match.other.first_name}</span>
+                {match.other.verified && <BadgeCheck aria-label={c.verified} className="size-5 shrink-0 fill-mint text-ink-fixed" />}
+              </h1>
+            </Link>
+            </div>
+          )}
           {chat.status === "ready" && (
             <button
               type="button"
@@ -190,6 +230,9 @@ export function ChatRoom({ matchId }: { matchId: string }) {
               <p className="text-muted">{c.empty.body}</p>
             </div>
           ) : (
+            // In a past chat every button in the list (reactions, plan, game and couple cards) is disabled by this one fieldset.
+            // Unlike `inert`, disabled buttons stay readable for screen readers. The server refuses any change anyway.
+            <fieldset disabled={ended} className="m-0 min-w-0 border-0 p-0">
             <ul className="flex flex-col gap-1.5">
               {messages.map((m, i) => {
                 const next = messages[i + 1];
@@ -228,10 +271,12 @@ export function ChatRoom({ matchId }: { matchId: string }) {
                     onReact={(slug) => chat.toggleReaction(m.id, slug)}
                     onReply={() => setReplyTo(m)}
                     onJump={jumpTo}
+                    readOnly={ended}
                   />
                 );
               })}
             </ul>
+            </fieldset>
           )}
 
           <AnimatePresence>
@@ -249,6 +294,14 @@ export function ChatRoom({ matchId }: { matchId: string }) {
             )}
           </AnimatePresence>
         </div>
+        {ended ? (
+          // Read-only: no composer, no plans, no games. Calm wording, nothing about who ended it.
+          <div role="status" className="mx-4 mt-1 mb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-1 rounded-3xl bg-sunk p-4 text-center">
+            <p className="font-bold">{c.pastBanner}</p>
+            <p className="text-sm text-muted">{c.pastBannerBody}</p>
+          </div>
+        ) : (
+        <>
         <div className="px-4 pb-1">
           <button
             type="button"
@@ -278,6 +331,8 @@ export function ChatRoom({ matchId }: { matchId: string }) {
           }
           onCancelReply={() => setReplyTo(null)}
         />
+        </>
+        )}
       </>
     );
   }
@@ -298,7 +353,7 @@ export function ChatRoom({ matchId }: { matchId: string }) {
         )}
         {body}
       </div>
-      {playing && match && (
+      {playing && match && !ended && (
         <PlaySheet
           matchId={matchId}
           name={match.other.first_name}
@@ -307,12 +362,13 @@ export function ChatRoom({ matchId }: { matchId: string }) {
           onInvited={chat.upsertGame}
         />
       )}
-      {planning && (
+      {planning && !ended && (
         <PlanSheet matchId={matchId} onClose={() => setPlanning(false)} onSent={chat.refreshPlans} />
       )}
       {toast.region}
+      {viewer.viewer}
       {safetyOpen && match && (
-        <SafetySheet other={match.other} matchId={matchId} onClose={() => setSafetyOpen(false)} onLeave={leave} />
+        <SafetySheet other={match.other} matchId={matchId} ended={ended} onClose={() => setSafetyOpen(false)} onLeave={leave} />
       )}
     </div>
   );

@@ -11,6 +11,8 @@ import type {
   Decision,
   DecisionResult,
   MatchSummary,
+  PastChat,
+  ChatInfo,
   MyVerification,
   OnboardingResult,
   ProfileCard,
@@ -74,6 +76,15 @@ export const getMyMatches = (sb: Client) => call<MatchSummary[]>(sb, 'get_my_mat
 export const markRead = (sb: Client, matchId: string) => call<number>(sb, 'mark_read', { p_match: matchId });
 
 export const unmatch = (sb: Client, matchId: string) => call<void>(sb, 'unmatch', { p_match: matchId });
+
+/** Ended chats you can still read (read-only). Needs migration 20261203000000_past_chats.sql. */
+export const getPastChats = (sb: Client) => call<PastChat[]>(sb, 'get_past_chats');
+
+/** One chat, active or past. Null = not yours, or no longer in your view (deleted for you, or removed by a block). */
+export const getChat = (sb: Client, matchId: string) => call<ChatInfo | null>(sb, 'get_chat', { p_match: matchId });
+
+/** "Delete for me": a past chat leaves your own view. The other person keeps theirs. */
+export const deleteChatForMe = (sb: Client, matchId: string) => call<void>(sb, 'delete_chat_for_me', { p_match: matchId });
 
 export const blockUser = (sb: Client, userId: string) => call<void>(sb, 'block_user', { p_target: userId });
 

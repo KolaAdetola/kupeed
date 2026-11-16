@@ -23,3 +23,5 @@ export * from './handle';
 export * from './photo-frames';
 export * from './photo-crop';
 export * from './batch-stats';
+export * from './interest-tags';
+export * from './vibe';

@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { ArrowLeft, BadgeCheck, Eye, MessageCircle, MoreHorizontal, Pencil, Plus, Share2, Shield } from "lucide-react";
 import { MAX_PHOTOS, copy, intentLabels, type ProfileCard } from "@campus/shared";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { usePhotoViewer } from "@/components/photo-viewer/photo-viewer";
 import { Sticker, buttonClass } from "@/components/ui";
 import { Banner } from "./banner";
 
@@ -45,6 +46,8 @@ export function ProfileView({
 }) {
   const own = mode.kind === "own";
   const main = card.photos[0];
+  const viewer = usePhotoViewer(card.first_name);
+  const pv = copy.photoViewer;
 
   const interests = card.interests ?? [];
   const shared = own ? [] : interests.filter((i) => i.shared);
@@ -55,6 +58,7 @@ export function ProfileView({
 
   return (
     <div className="flex flex-col">
+      {viewer.viewer}
       {/* Banner: edge to edge, about 55% of the screen, the bottom 190px fading into the page colour. */}
       <div className="relative -mx-5 -mt-[max(1.5rem,env(safe-area-inset-top))]" style={{ height: BANNER_H }}>
         <Banner banner={card.banner} className="absolute inset-0" />
@@ -99,7 +103,19 @@ export function ProfileView({
       >
         <div className="flex items-end gap-4 pl-2">
           <span className="relative m-2 block size-[104px] shrink-0 rounded-full shadow-[0_0_0_4px_var(--color-surface),0_0_0_8px_var(--color-coral)]">
-            <ProfilePhoto photo={main} alt={`${card.first_name}’s main photo`} className="size-full rounded-full" />
+            {main ? (
+              <button
+                type="button"
+                aria-label={pv.open(card.first_name)}
+                aria-haspopup="dialog"
+                onClick={(e) => viewer.open(card.photos, 0, e.currentTarget)}
+                className="block size-full rounded-full"
+              >
+                <ProfilePhoto photo={main} alt="" className="size-full rounded-full" />
+              </button>
+            ) : (
+              <ProfilePhoto photo={main} alt={`${card.first_name}’s main photo`} className="size-full rounded-full" />
+            )}
             {card.verified && (
               <span className="absolute -right-2 -bottom-2 rounded-full bg-surface p-0.5">
                 <BadgeCheck aria-label="Verified student" className="size-8 fill-mint text-ink-fixed" />
@@ -108,7 +124,8 @@ export function ProfileView({
           </span>
           <div className="flex min-w-0 flex-1 flex-col pb-2">
             <h1 className="font-display text-[30px] leading-tight font-bold text-indigo dark:text-ink">
-              {card.first_name}, {card.age}
+              {card.first_name}
+              {card.age != null && `, ${card.age}`}
             </h1>
             <p className="text-sm font-semibold text-muted">{[card.course, card.year_level].filter(Boolean).join(" · ")}</p>
           </div>
@@ -167,7 +184,15 @@ export function ProfileView({
               {card.photos.map((p, i) => {
                 return (
                   <li key={p.path} className="shrink-0 snap-start">
-                    <ProfilePhoto photo={p} alt={`${card.first_name}’s photo ${i + 1}`} className="h-[88px] w-[70px] rounded-2xl" />
+                    <button
+                      type="button"
+                      aria-label={pv.openAt(card.first_name, i + 1)}
+                      aria-haspopup="dialog"
+                      onClick={(e) => viewer.open(card.photos, i, e.currentTarget)}
+                      className="block rounded-2xl"
+                    >
+                      <ProfilePhoto photo={p} alt="" className="h-[88px] w-[70px] rounded-2xl" />
+                    </button>
                   </li>
                 );
               })}

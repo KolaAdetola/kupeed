@@ -34,6 +34,7 @@ export function MessageBubble({
   onReact,
   onReply,
   onJump,
+  readOnly = false,
 }: {
   message: ChatMessage;
   /** The message this one answers, or null if it can't be found. Only used when message.reply_to is set. */
@@ -49,6 +50,8 @@ export function MessageBubble({
   onReact: (sticker: string) => void;
   onReply: () => void;
   onJump: (id: string) => void;
+  /** A past chat: no reactions, no swipe-to-reply, nothing to change. The message still reads the same. */
+  readOnly?: boolean;
 }) {
   const { pose } = usePose();
   const [open, setOpen] = useState(false);
@@ -69,6 +72,7 @@ export function MessageBubble({
   const clearPress = () => window.clearTimeout(pressTimer.current);
 
   function onPointerDown(e: PointerEvent<HTMLLIElement>) {
+    if (readOnly) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     drag.current = { x: e.clientX, y: e.clientY, active: false };
     longPressed.current = false;
@@ -185,7 +189,7 @@ export function MessageBubble({
           data-bubble
           aria-expanded={open}
           onClick={(e) => {
-            if (performance.now() < ignoreClickUntil.current) return; // the end of a swipe or long press
+            if (readOnly || performance.now() < ignoreClickUntil.current) return; // read-only, or the end of a swipe or long press
             // A real mouse or touch tap does nothing (it's a long-press that opens reactions), but
             // keyboard Enter/Space and screen-reader activation arrive with detail 0: those can't
             // long-press, so for them activating the bubble toggles the menu.
@@ -195,7 +199,7 @@ export function MessageBubble({
           onContextMenu={(e) => {
             // Right-click on desktop; also what some phones fire at the end of a long press.
             e.preventDefault();
-            setOpen(true);
+            if (!readOnly) setOpen(true);
           }}
           className={cx(
             // select-none + no iOS callout: a long press must open reactions, not start selecting text.
@@ -225,7 +229,7 @@ export function MessageBubble({
           ) : (
             <span className={PRIVATE_TEXT_CLASS}>{message.body}</span>
           )}
-          <span className="sr-only">. {c.reactions.react}</span>
+          {!readOnly && <span className="sr-only">. {c.reactions.react}</span>}
         </button>
 
         {counts.size > 0 && (
@@ -238,6 +242,7 @@ export function MessageBubble({
                   <button
                     type="button"
                     onClick={() => onReact(slug)}
+                    disabled={readOnly}
                     aria-pressed={yours}
                     aria-label={yours ? c.reactions.yours(s?.label ?? slug) : c.reactions.count(s?.label ?? slug, n)}
                     className={cx(
@@ -254,7 +259,7 @@ export function MessageBubble({
           </ul>
         )}
 
-        {open && (
+        {open && !readOnly && (
           <div className="flex items-center gap-1 rounded-full bg-card p-1 shadow-lifted">
             <ul role="group" aria-label={c.reactions.pick} className="flex gap-1">
               {REACTIONS.map((r) => (

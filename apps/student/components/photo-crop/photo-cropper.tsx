@@ -148,14 +148,18 @@ export function PhotoCropper({
     }
   }
 
+  // A ref, not just state: a fast double tap fires twice before `busy` re-renders, and each tap used to upload a copy.
+  const using = useRef(false);
   async function use() {
-    if (!source || !area) return;
+    if (!source || !area || using.current) return;
+    using.current = true;
     setBusy(true);
     try {
       await onUse(await exportCropped(source, area, kind));
     } catch {
       setProblem("failed");
     } finally {
+      using.current = false;
       setBusy(false);
     }
   }
@@ -179,7 +183,7 @@ export function PhotoCropper({
       className="fixed inset-0 z-50 flex flex-col bg-surface text-ink outline-none"
     >
       <header className="flex items-center gap-3 px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-        <button type="button" aria-label={c.cancel} onClick={onCancel} className="flex size-12 items-center justify-center rounded-2xl bg-card shadow-soft">
+        <button type="button" aria-label={c.cancel} onClick={onCancel} disabled={busy} className="flex size-12 items-center justify-center rounded-2xl bg-card shadow-soft disabled:opacity-50">
           <X aria-hidden className="size-5" />
         </button>
         <h2 className="font-display text-xl font-bold">{title}</h2>

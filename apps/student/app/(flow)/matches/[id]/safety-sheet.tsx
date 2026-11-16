@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Ban, EyeOff, Flag, Heart, HeartCrack, X } from "lucide-react";
-import { blockUser, copy, hideUser, unmatch, type ProfileCard } from "@campus/shared";
+import { Ban, EyeOff, Flag, Heart, HeartCrack, Trash2, X } from "lucide-react";
+import { blockUser, copy, deleteChatForMe, hideUser, unmatch, type ProfileCard } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { Button, ErrorNote } from "@/components/ui";
 import { ReportForm } from "./report-form";
 
 const c = copy.chatSafety;
 
-type View = "menu" | "unmatch" | "block" | "hide" | "report";
+type View = "menu" | "unmatch" | "block" | "hide" | "report" | "deleteForMe";
 type Confirmable = Exclude<View, "menu" | "report">;
 
 /**
@@ -22,9 +22,12 @@ export function SafetySheet({
   onClose,
   onLeave,
   onOfficial,
+  ended = false,
 }: {
   other: ProfileCard;
   matchId: string;
+  /** A past chat: no Unmatch (it already ended); Delete for me instead. Report, block and hide still work. */
+  ended?: boolean;
   onClose: () => void;
   onLeave: () => void;
   /** Offered from a match's profile when neither of you is in a couple: opens "Make it official?". */
@@ -56,6 +59,7 @@ export function SafetySheet({
     try {
       const sb = getSupabase();
       if (action === "unmatch") await unmatch(sb, matchId);
+      else if (action === "deleteForMe") await deleteChatForMe(sb, matchId);
       else if (action === "block") await blockUser(sb, other.user_id);
       else await hideUser(sb, other.user_id);
       onLeave();
@@ -66,7 +70,9 @@ export function SafetySheet({
   }
 
   const options: { view: Confirmable | "report"; icon: ReactNode; label: string; hint: string }[] = [
-    { view: "unmatch", icon: <HeartCrack aria-hidden className="size-5" />, label: c.unmatch.label, hint: c.unmatch.hint },
+    ended
+      ? { view: "deleteForMe", icon: <Trash2 aria-hidden className="size-5" />, label: c.deleteForMe.label, hint: c.deleteForMe.hint }
+      : { view: "unmatch", icon: <HeartCrack aria-hidden className="size-5" />, label: c.unmatch.label, hint: c.unmatch.hint },
     { view: "block", icon: <Ban aria-hidden className="size-5" />, label: c.block.label, hint: c.block.hint },
     { view: "hide", icon: <EyeOff aria-hidden className="size-5" />, label: c.hide.label, hint: c.hide.hint },
     { view: "report", icon: <Flag aria-hidden className="size-5" />, label: c.report.label, hint: c.report.hint },
@@ -125,7 +131,7 @@ export function SafetySheet({
           </>
         )}
 
-        {(view === "unmatch" || view === "block" || view === "hide") && (
+        {(view === "unmatch" || view === "block" || view === "hide" || view === "deleteForMe") && (
           <>
             <h2 id="safety-title" ref={headingRef} tabIndex={-1} className="font-display text-2xl font-bold text-indigo outline-none dark:text-ink">
               {c[view].confirmTitle}

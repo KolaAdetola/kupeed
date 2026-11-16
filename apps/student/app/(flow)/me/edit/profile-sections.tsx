@@ -141,6 +141,7 @@ function summaryFor(key: SectionKey, profile: MyProfile, catalog: OnboardingCata
             [s.hall, hall ?? s.hallNone],
             [s.hallOnProfile, profile.showHall ? s.shown : s.hidden],
             [s.yearOnProfile, profile.showYear ? s.shown : s.hidden],
+            [s.ageOnProfile, profile.showAge ? s.shown : s.hidden],
           ]}
         />
       );

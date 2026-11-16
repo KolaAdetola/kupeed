@@ -65,7 +65,9 @@ export function IntentStep({ draft, onChange }: StepProps) {
 
 export function StickersStep({ draft, catalog, onChange }: StepProps) {
   const c = copy.onboarding.stickers;
-  const picked = new Set(draft.interestIds);
+  // Only tags still in the catalog count: an archived one a student had drops off when they save.
+  const available = new Set(catalog.interests.map((t) => t.id));
+  const picked = new Set(draft.interestIds.filter((id) => available.has(id)));
   const full = picked.size >= MAX_INTERESTS;
 
   function toggle(id: number) {
@@ -75,15 +77,27 @@ export function StickersStep({ draft, catalog, onChange }: StepProps) {
     onChange({ interestIds: [...next] });
   }
 
+  // Grouped the way admins arranged them. Tags without a known category go last, under "More".
+  const known = new Set(catalog.categories.map((g) => g.id));
+  const groups = [
+    ...catalog.categories.map((g) => ({ key: `c${g.id}`, label: g.label, tags: catalog.interests.filter((t) => t.category_id === g.id) })),
+    { key: "other", label: catalog.categories.length ? c.other : null, tags: catalog.interests.filter((t) => t.category_id == null || !known.has(t.category_id)) },
+  ].filter((g) => g.tags.length > 0);
+  let n = 0;
+
   return (
     <div className="flex flex-col gap-5">
       <StepHeading title={c.title} body={c.body} />
       <p className="text-sm font-semibold" aria-live="polite">
         {picked.size === 0 ? c.needOne : c.count(picked.size, MAX_INTERESTS)}
       </p>
+      {groups.map((g) => (
+      <section key={g.key} aria-label={g.label ?? undefined} className="flex flex-col gap-2">
+        {g.label && <h3 className="text-xs font-bold tracking-wide text-muted uppercase">{g.label}</h3>}
       <ul className="flex flex-wrap gap-3">
-        {catalog.interests.map((t, i) => {
+        {g.tags.map((t) => {
           const on = picked.has(t.id);
+          const i = n++;
           return (
             <li key={t.id}>
               {/* Picking a sticker gives it a quick wobble. `initial={false}` keeps ones that were already picked still on load. */}
@@ -98,12 +112,14 @@ export function StickersStep({ draft, catalog, onChange }: StepProps) {
                 transition={{ duration: 0.28 }}
                 className={cx("rounded-xl disabled:opacity-40", on && "ring-4 ring-indigo dark:ring-ink")}
               >
-                <Sticker label={t.label} index={i} muted={!on} />
+                <Sticker label={t.emoji ? `${t.emoji} ${t.label}` : t.label} index={i} muted={!on} />
               </motion.button>
             </li>
           );
         })}
       </ul>
+      </section>
+      ))}
     </div>
   );
 }
@@ -207,6 +223,7 @@ export function PrivacyStep({ draft, catalog, onChange }: StepProps) {
 
       <Toggle label={c.showHall} note={c.showHallNote} checked={draft.showHall} onChange={(v) => onChange({ showHall: v })} />
       <Toggle label={c.showYear} note={c.showYearNote} checked={draft.showYear} onChange={(v) => onChange({ showYear: v })} />
+      <Toggle label={c.showAge} note={c.showAgeNote} checked={draft.showAge} onChange={(v) => onChange({ showAge: v })} />
 
       <div className="flex gap-3 rounded-2xl bg-trust p-4 text-cream">
         <Lock aria-hidden className="mt-0.5 size-5 shrink-0" />

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AtSign, BadgeCheck, Search, Sparkles } from "lucide-react";
-import { copy, friendlyError, getMyConnectionRequests, getMyMatches, type ConnectionRequest, type MatchSummary } from "@campus/shared";
+import { copy, friendlyError, getMyConnectionRequests, getMyMatches, getPastChats, type ConnectionRequest, type MatchSummary, type PastChat } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { requestSignedUrls } from "@/lib/use-signed-urls";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -25,6 +25,7 @@ export function MatchesList() {
   const [matches, setMatches] = useState<MatchSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [requests, setRequests] = useState<ConnectionRequest[]>([]);
+  const [past, setPast] = useState<PastChat[]>([]);
   const [finding, setFinding] = useState(false);
   const [query, setQuery] = useState("");
 
@@ -49,10 +50,22 @@ export function MatchesList() {
     );
   }, []);
 
+  const loadPast = useCallback(() => {
+    // Past chats are read-only extras: if they can't load (or the migration isn't in yet), the matches still show.
+    getPastChats(getSupabase()).then(
+      (list) => {
+        requestSignedUrls(list.map((m) => m.other.photos[0]?.thumb ?? m.other.photos[0]?.path));
+        setPast(list);
+      },
+      () => {},
+    );
+  }, []);
+
   useEffect(() => {
     loadMatches();
     loadRequests();
-  }, [loadMatches, loadRequests]);
+    loadPast();
+  }, [loadMatches, loadRequests, loadPast]);
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
   if (!matches) return <MatchesSkeleton />;
@@ -60,6 +73,7 @@ export function MatchesList() {
   const needle = query.trim().toLowerCase();
   const shown = needle ? matches.filter((m) => m.other.first_name.toLowerCase().includes(needle)) : matches;
   const fresh = shown.filter((m) => m.is_new);
+  const pastShown = needle ? past.filter((m) => m.other.first_name.toLowerCase().includes(needle)) : past;
   const chats = shown.filter((m) => !m.is_new);
 
   const avatar = (m: MatchSummary, size: string) => <ProfilePhoto photo={m.other.photos[0]} className={cx("rounded-full", size)} />;
@@ -109,7 +123,7 @@ export function MatchesList() {
           <p className="text-muted">When you and someone both say Interested, they&rsquo;ll show up here.</p>
         </div>
       )}
-      {needle && matches.length > 0 && shown.length === 0 && (
+      {needle && matches.length > 0 && shown.length === 0 && pastShown.length === 0 && (
         <p role="status" className="text-center text-muted">
           {copy.handle.search.none}
         </p>
@@ -168,6 +182,29 @@ export function MatchesList() {
                   </span>
                   </Link>
                 </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {pastShown.length > 0 && (
+        // Ended matches: read-only. No preview, no unread count, no profile link, just that it ended.
+        <section className="flex flex-col gap-1">
+          <h2 className="mb-1 text-xs font-bold tracking-wider text-muted uppercase">{copy.chat.pastChats.title}</h2>
+          <ul>
+            {pastShown.map((m) => (
+              <li key={m.match_id}>
+                <Link
+                  href={`/matches/${m.match_id}`}
+                  aria-label={copy.chat.pastChats.open(m.other.first_name)}
+                  className="flex min-h-16 items-center gap-3 py-2.5"
+                >
+                  <ProfilePhoto photo={m.other.photos[0]} className="size-14 shrink-0 rounded-full opacity-70" />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-bold">{m.other.first_name}</span>
+                    <span className="truncate text-sm text-muted">{copy.chat.pastChats.ended}</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>

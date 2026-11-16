@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { RpcError, copy, friendlyError, sendConnectionRequest, type HandleCard } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { ProfilePhoto } from "@/components/profile-photo";
+import { usePhotoViewer } from "@/components/photo-viewer/photo-viewer";
 import { Button, ErrorNote } from "@/components/ui";
 import { ProfileSheet } from "./profile-sheet";
 
@@ -18,6 +19,7 @@ export function HandleResult({ card }: { card: HandleCard }) {
   const [busy, setBusy] = useState(false);
   const [viewing, setViewing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const viewer = usePhotoViewer(card.first_name);
 
   async function connect() {
     setBusy(true);
@@ -77,7 +79,20 @@ export function HandleResult({ card }: { card: HandleCard }) {
   return (
     <div className="flex flex-col gap-4 rounded-3xl bg-card p-4 shadow-soft">
       <div className="flex items-center gap-4">
-        <ProfilePhoto photo={card.photo} className="size-20 shrink-0 rounded-2xl" />
+        {card.photo ? (
+          <button
+            type="button"
+            aria-label={copy.photoViewer.open(card.first_name)}
+            aria-haspopup="dialog"
+            onClick={(e) => viewer.open([card.photo!], 0, e.currentTarget)}
+            className="shrink-0 rounded-2xl"
+          >
+            <ProfilePhoto photo={card.photo} className="size-20 shrink-0 rounded-2xl" />
+          </button>
+        ) : (
+          <ProfilePhoto photo={card.photo} className="size-20 shrink-0 rounded-2xl" />
+        )}
+        {viewer.viewer}
         <div className="flex min-w-0 flex-col">
           <span className="font-display truncate text-xl font-bold">{card.first_name}</span>
           <span className="truncate text-sm text-muted">@{card.handle}</span>

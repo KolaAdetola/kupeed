@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Bell, ChevronRight, Image as ImageIcon, LogOut, Lock, Settings, ShieldCheck } from "lucide-react";
+import { Bell, ChevronRight, Image as ImageIcon, Lock, LogOut, Settings, ShieldCheck, Sparkles } from "lucide-react";
 import { copy, disablePush, friendlyError, getProfileCard, type Banner, type ProfileCard, type VerificationStatus } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { shareInvite } from "@/lib/share-invite";
@@ -128,6 +128,14 @@ export function MePanel() {
         below={
           <div className="flex flex-col gap-3">
             <div className="overflow-hidden rounded-3xl bg-card shadow-soft">
+              <Link href="/me/vibe" className={row}>
+                <Sparkles aria-hidden className="size-5 text-indigo dark:text-ink" />
+                <span className="flex flex-1 flex-col">
+                  <span className="font-bold">{copy.vibe.row}</span>
+                  <span className="text-xs text-muted">{copy.vibe.rowHint}</span>
+                </span>
+                <ChevronRight aria-hidden className="size-5 text-muted" />
+              </Link>
               <Link href="/me/edit?section=privacy" className={row}>
                 <Lock aria-hidden className="size-5 text-indigo dark:text-ink" />
                 <span className="flex flex-1 flex-col">

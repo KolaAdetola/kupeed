@@ -124,8 +124,13 @@ function DraftSheet({
         onSaved({ intent: d.intent });
         break;
       case "stickers":
-        await saveInterests(sb, d.userId, d.interestIds);
-        onSaved({ interestIds: d.interestIds });
+        {
+          // A tag an admin archived drops off here (the picker doesn't show it), as the rules say.
+          const available = catalog.interests.map((t) => t.id);
+          const kept = d.interestIds.filter((id) => available.includes(id));
+          await saveInterests(sb, d.userId, kept, available);
+          onSaved({ interestIds: kept });
+        }
         break;
       case "prompts": {
         const kept = answeredPrompts(d);
@@ -134,8 +139,8 @@ function DraftSheet({
         break;
       }
       case "privacy":
-        await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear });
-        onSaved({ hallId: d.hallId, showHall: d.showHall, showYear: d.showYear });
+        await savePrivacy(sb, d.userId, { hallId: d.hallId, showHall: d.showHall, showYear: d.showYear, showAge: d.showAge });
+        onSaved({ hallId: d.hallId, showHall: d.showHall, showYear: d.showYear, showAge: d.showAge });
         break;
     }
   }
