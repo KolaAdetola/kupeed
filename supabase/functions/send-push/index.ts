@@ -4,7 +4,8 @@
 // Sends web push notifications. It is called by the database, never by the app, with one exception: the signed-in student's
 // "Send me a test notification" button.
 //   • triggers: a new message, match, connection request; a verification or report that changed status
-//   • pg_cron: the 07:30 Lagos "picks are ready" push, the 15-minute "new picks are ready" push, and announcements
+//   • pg_cron: the 07:30 Lagos "picks are ready" push, the 15-minute "new picks are ready" push, announcements, and the
+//     once-ever "Add a photo" nudge (every 30 minutes, job photo_nudge)
 // See supabase/migrations/20261107000000_web_push.sql and 20261128000000_push_subscriptions.sql.
 //
 // The DATABASE decides who may be told and when (push_recipients: the person's toggle, quiet hours, account standing).
@@ -288,6 +289,34 @@ async function picksPush(mode: "morning" | "unlock"): Promise<Outcome> {
   return { sent, removed, failed };
 }
 
+/**
+ * "Add a photo to start seeing people": once ever, 24 to 72 hours after sign-up, to students who still have no photo.
+ * The database picks them and records it (push_photo_nudge_targets), after the "My new picks" toggle and quiet hours.
+ */
+async function photoNudge(): Promise<Outcome> {
+  let sent = 0;
+  let removed = 0;
+  let failed = 0;
+  for (let page = 0; page < 20; page++) {
+    const { data, error } = await db.rpc("push_photo_nudge_targets", { p_limit: 200 });
+    if (error) throw new Error(`push_photo_nudge_targets: ${error.message}`);
+    const result = data as { count: number; rows: Device[] };
+    if (!result.count) break;
+    const r = await deliver(result.rows, () => ({
+      kind: "daily",
+      title: "Add a photo to start seeing people on Kupeed",
+      body: "It only takes a minute.",
+      url: "/today",
+      tag: "photo-nudge",
+    }));
+    sent += r.sent;
+    removed += r.removed;
+    failed += r.failed ?? 0;
+    if (result.count < 200) break;
+  }
+  return { sent, removed, failed };
+}
+
 /** Announcements whose time has come that asked for a notification. Students see them in the app from scheduled_for on. */
 async function announcements(): Promise<Outcome> {
   const { data: due } = await db
@@ -449,6 +478,7 @@ Deno.serve(async (req) => {
     if (body.job === "selftest") outcome = await libraryCheck();
     else if (body.job === "morning_picks" || body.job === "daily_drop") outcome = await picksPush("morning");
     else if (body.job === "new_picks") outcome = await picksPush("unlock");
+    else if (body.job === "photo_nudge") outcome = await photoNudge();
     else if (body.job === "announcements") outcome = await announcements();
     else if (body.job === "purge_couple_files") outcome = await purgeCoupleFiles();
     else if (body.job === "purge_id_images") outcome = await purgeIdImages();

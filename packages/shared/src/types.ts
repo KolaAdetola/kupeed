@@ -79,7 +79,11 @@ export type DailyFeed =
       reason?: FeedEmptyReason | null;
       next_batch_at?: string | null;
       come_back_tomorrow?: boolean;
+      /** A photo is waiting for review and none is approved yet: picks yes, shown to others no. */
+      photo_pending?: boolean;
     }
+  /** No photo at all while require_photo_to_browse is on: no picks until they add one (20261211000000_photo_gate.sql). */
+  | { state: 'locked'; locked: true; reason: 'no_photo'; cards: [] }
   | { state: 'not_eligible'; verification_status: VerificationStatus; cards: [] }
   /** In an active couple: no feed, and Today sends them to Us. */
   | { state: 'in_couple'; cards: [] };

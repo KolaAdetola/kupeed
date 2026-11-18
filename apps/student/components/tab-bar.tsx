@@ -7,7 +7,7 @@ import { CalendarDays, Heart, Home, MessageCircle, User } from "lucide-react";
 import { transitionTypesFor } from "@/lib/tab-transitions";
 import { cx } from "@/components/ui";
 import { useCouple } from "@/components/couples/couple-provider";
-import { TEAM_CHAT_READ_EVENT, copy, getTeamChatSummary } from "@campus/shared";
+import { TEAM_CHAT_READ_EVENT, copy, getMyPhotoGate, getTeamChatSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 
 const TABS = [
@@ -32,6 +32,7 @@ export function TabBarFallback() {
 function TabNav({ path }: { path: string }) {
   const { status } = useCouple();
   const teamUnread = useTeamUnread(path);
+  const photoLocked = usePhotoLocked(path);
   const tabs =
     status?.status === "active"
       ? [
@@ -51,7 +52,8 @@ function TabNav({ path }: { path: string }) {
       {tabs.map(({ href, label, icon: Icon }) => {
         const active = path === href || path.startsWith(`${href}/`);
         // Unread Kupeed Team messages: a dot on Matches. A dot, not a number, and never for anything about other people.
-        const dot = href === "/matches" && teamUnread;
+        const dot = (href === "/matches" && teamUnread) || (href === "/me" && photoLocked);
+        const dotText = href === "/me" ? copy.photoGate.meDot : copy.announcements.tabDot;
         return (
           <Link
             key={href}
@@ -68,7 +70,7 @@ function TabNav({ path }: { path: string }) {
               {dot && <span aria-hidden className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-coral ring-2 ring-card" />}
             </span>
             {label}
-            {dot && <span className="sr-only">, {copy.announcements.tabDot}</span>}
+            {dot && <span className="sr-only">, {dotText}</span>}
           </Link>
         );
       })}
@@ -94,4 +96,21 @@ function useTeamUnread(path: string): boolean {
     };
   }, [path]);
   return unread;
+}
+
+/** True while the student has no photo (no picks, not shown): a red dot on Me until they add one. */
+function usePhotoLocked(path: string): boolean {
+  const [locked, setLocked] = useState(false);
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    getMyPhotoGate(getSupabase()).then(
+      (g) => alive && setLocked(g.locked),
+      () => {}, // no dot if it can't load (or the migration isn't in yet)
+    );
+    return () => {
+      alive = false;
+    };
+  }, [path]);
+  return locked;
 }

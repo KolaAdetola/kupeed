@@ -86,6 +86,10 @@ export const withdrawInterest = (sb: Client, userId: string) => call<void>(sb, '
 export const withdrawConnectionRequest = (sb: Client, requestId: string) =>
   call<void>(sb, 'withdraw_connection_request', { p_request: requestId });
 
+/** The student's own photo state: locked (no photo, no picks), pending (waiting for review), hidden (not shown to others). */
+export const getMyPhotoGate = (sb: Client) =>
+  call<{ locked: boolean; pending: boolean; hidden: boolean }>(sb, 'get_my_photo_gate');
+
 export const getMyMatches = (sb: Client) => call<MatchSummary[]>(sb, 'get_my_matches');
 
 export const markRead = (sb: Client, matchId: string) => call<number>(sb, 'mark_read', { p_match: matchId });
@@ -131,6 +135,10 @@ export const isStaff = (sb: Client) => call<boolean>(sb, 'is_staff');
 
 export const adminOverview = (sb: Client, days = 30, campusId: string | null = null) =>
   call<AdminOverview>(sb, 'admin_overview', { p_days: days, p_campus: campusId });
+
+/** Verified students with no approved photo, so nobody can see them. Needs 20261211000000_photo_gate.sql. */
+export const adminPhotoStuck = (sb: Client, campusId: string | null = null) =>
+  call<{ no_photo: number; finished_setup: number; gate_on: boolean }>(sb, 'admin_photo_stuck', { p_campus: campusId });
 
 /** Needs migration 20261109000000_fair_suggestions.sql; callers should tolerate it failing until then. */
 export const adminReach = (sb: Client, campusId: string | null = null) => call<AdminReach>(sb, 'admin_reach', { p_campus: campusId });

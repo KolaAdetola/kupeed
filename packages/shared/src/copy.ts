@@ -222,6 +222,9 @@ export const copy = {
       failed: 'We couldn’t use that photo. Try a different JPG or PNG.',
       duplicate: 'You’ve already added this photo.',
       notes: 'Photos are compressed on your phone, so they won’t eat your data.',
+      why: 'Why? Everyone on ' + APP_NAME + ' shows a real photo of themselves.',
+      removed: 'Removed',
+      removedLabel: (n: number) => `Photo ${n} was removed by our safety team`,
     },
     basics: {
       title: 'The basics',
@@ -350,6 +353,15 @@ export const copy = {
       earlier: 'Earlier message',
       stickerSnippet: (label: string) => `Sticker: ${label}`,
     },
+  },
+  // "Show yourself to see others": Today while a student has no photo, or one still being checked.
+  photoGate: {
+    title: 'Add a photo to start seeing people 👀',
+    body: APP_NAME + ' only shows you to others, and others to you, once you’ve added a photo of yourself.',
+    add: 'Add photo',
+    pending: 'Your photo is being checked. You’ll start getting picks soon. Usually within a few hours.',
+    placeholder: 'A blurred card. People show up here once you’ve added a photo.',
+    meDot: 'add a photo to start seeing people',
   },
   install: {
     row: 'Install the app',
@@ -1444,6 +1456,11 @@ export const copy = {
  * are making decisions about real people, so no jokes here.
  */
 export const adminCopy = {
+  photoStuck: {
+    label: 'Verified, no photo',
+    note: (finished: number) => `${finished} finished setup · nobody can see them`,
+    noteOff: 'Photo rule is off: they still show',
+  },
   vibe: {
     title: 'Vibe questions',
     subtitle: 'The optional questionnaire. Each answer two people share adds +2 to how they rank for each other, up to +8. Students only ever see one shared answer on a card.',
@@ -2219,6 +2236,10 @@ export const adminCopy = {
         hint: 'Off by default. When on, a school email no longer verifies anyone new: every new student has to upload a student ID. Switch it on if you see under-18 sign-ups. People already verified are not affected.',
         on: 'On',
         off: 'Off',
+      },
+      photoGate: {
+        label: 'Require a photo to browse',
+        hint: 'On by default. A student with no approved photo isn’t shown to anyone, and a student with no photo at all gets no picks until they add one. Existing matches and chats keep working either way.',
       },
     },
     categories: {

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { RULES, loadIdRequired, loadMatchCap, loadRules, saveIdRequired, saveMatchCap, saveRule, type RuleKey } from "./data";
+import { RULES, loadIdRequired, loadMatchCap, loadPhotoGate, loadRules, saveIdRequired, saveMatchCap, savePhotoGate, saveRule, type RuleKey } from "./data";
 import { Intro, Message, Row } from "./section-ui";
 
 const c = adminCopy.settings;
@@ -18,6 +18,7 @@ export function RulesSection() {
   const [draft, setDraft] = useState<Record<RuleKey, string>>({} as Record<RuleKey, string>);
   const [busy, setBusy] = useState<RuleKey | null>(null);
   const [idRequired, setIdRequired] = useState<boolean | null>(null);
+  const [photoGate, setPhotoGate] = useState<boolean | null>(null);
   /** The saved cap (null = no limit), and the form: on/off and the number being typed. undefined = still loading. */
   const [cap, setCap] = useState<number | null | undefined>(undefined);
   const [capOn, setCapOn] = useState(false);
@@ -30,6 +31,7 @@ export function RulesSection() {
       const rules = await loadRules(getSupabase());
       setSaved(rules);
       setIdRequired(await loadIdRequired(getSupabase()).catch(() => false));
+      setPhotoGate(await loadPhotoGate(getSupabase()).catch(() => true));
       const savedCap = await loadMatchCap(getSupabase()).catch(() => null);
       setCap(savedCap);
       setCapOn(savedCap !== null);
@@ -78,6 +80,21 @@ export function RulesSection() {
       setCap(value);
       setOk(c.saved);
     } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function togglePhotoGate() {
+    if (photoGate === null) return;
+    const next = !photoGate;
+    setPhotoGate(next);
+    setError(null);
+    setOk(null);
+    try {
+      await savePhotoGate(getSupabase(), next, staff.user_id);
+      setOk(c.saved);
+    } catch (e) {
+      setPhotoGate(!next);
       setError((e as Error).message);
     }
   }
@@ -181,6 +198,27 @@ export function RulesSection() {
             <p className="text-sm text-muted">{c.rules.minAge.hint}</p>
           </div>
           <Input id="min_age" className="w-28" value={c.rules.minAge.value} disabled readOnly />
+        </Row>
+
+        <Row>
+          <div className="flex flex-col gap-1">
+            <span id="photo-gate-label" className="text-sm font-bold">{c.rules.photoGate.label}</span>
+            <p className="text-sm text-muted">{c.rules.photoGate.hint}</p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold">{photoGate ? c.rules.requireId.on : c.rules.requireId.off}</span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={photoGate === true}
+              aria-labelledby="photo-gate-label"
+              disabled={!canEdit || photoGate === null}
+              onClick={togglePhotoGate}
+              className={`relative h-8 w-13 shrink-0 rounded-full transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 after:content-[''] disabled:opacity-60 ${photoGate ? "bg-mint" : "bg-outline"}`}
+            >
+              <span className={`absolute top-1 size-6 rounded-full bg-white transition-all ${photoGate ? "left-6" : "left-1"}`} />
+            </button>
+          </div>
         </Row>
 
         <Row>

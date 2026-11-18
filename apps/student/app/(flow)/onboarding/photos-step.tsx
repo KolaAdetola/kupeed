@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, X } from "lucide-react";
-import { BUCKETS, MAX_PHOTOS, MIN_PHOTOS, PHOTO_FRAMES, RpcError, addPhoto, copy, removePhoto, replacePhoto, type CroppedUpload, type MyPhoto } from "@campus/shared";
+import { BUCKETS, MAX_PHOTOS, MIN_PHOTOS, PHOTO_FRAMES, RpcError, addPhoto, copy, countedPhotos, removePhoto, replacePhoto, type CroppedUpload, type MyPhoto } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useSignedUrls } from "@/lib/use-signed-urls";
 import { ErrorNote, cx } from "@/components/ui";
@@ -130,11 +130,14 @@ export function PhotosStep({
     }
   }
 
-  const needed = Math.max(0, MIN_PHOTOS - photos.length);
+  // Photos the safety team removed stay visible to their owner (marked) so they can delete them, but don't count.
+  const counted = countedPhotos(photos).length;
+  const needed = Math.max(0, MIN_PHOTOS - counted);
 
   return (
     <div className="flex flex-col gap-5">
       <StepHeading title={c.title} body={c.body} />
+      <p className="-mt-3 text-sm font-semibold text-muted">{c.why}</p>
 
       <input
         ref={fileRef}
@@ -154,13 +157,19 @@ export function PhotosStep({
               {src && (
                 // Signed URLs change hourly, so plain <img> beats the image optimiser here.
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={src} alt={`Photo ${p.position + 1}`} className="size-full object-cover" />
+                <img src={src} alt={`Photo ${p.position + 1}`} className={cx("size-full object-cover", p.removed && "opacity-40 grayscale")} />
+              )}
+              {p.removed && (
+                <span role="img" aria-label={c.removedLabel(p.position + 1)} className="absolute inset-x-1.5 top-1/2 -translate-y-1/2 rounded-full bg-coral-tint px-2 py-0.5 text-center text-xs font-bold text-ink-fixed">
+                  {c.removed}
+                </span>
               )}
               {p.position === 0 && (
                 <span className="font-display absolute bottom-1.5 left-1.5 rounded-full bg-sunny px-2.5 py-0.5 text-xs font-semibold text-ink-fixed">
                   {c.main}
                 </span>
               )}
+              {!p.removed && (
               <button
                 type="button"
                 aria-label={copy.photoCrop.adjustLabel(p.position + 1)}
@@ -170,6 +179,7 @@ export function PhotosStep({
               >
                 <Pencil aria-hidden className="size-4" />
               </button>
+              )}
               <button
                 type="button"
                 aria-label={`${c.remove} ${p.position + 1}`}
@@ -202,7 +212,7 @@ export function PhotosStep({
       </ul>
 
       <p className="text-sm text-muted" aria-live="polite">
-        {needed > 0 ? c.needMore(needed) : c.count(photos.length, MAX_PHOTOS)}
+        {needed > 0 ? c.needMore(needed) : c.count(counted, MAX_PHOTOS)}
       </p>
       {error && <ErrorNote>{error}</ErrorNote>}
       <p className="text-sm text-muted">{c.notes}</p>

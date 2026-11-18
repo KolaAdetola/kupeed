@@ -28,7 +28,12 @@ export interface MyPhoto {
   path: string;
   thumb: string | null;
   position: number;
+  /** Taken down by the safety team (status 'rejected'): shown to its owner marked as removed, never counted. */
+  removed?: boolean;
 }
+
+/** The photos that count: everything except ones the safety team removed. */
+export const countedPhotos = (photos: MyPhoto[]) => photos.filter((p) => !p.removed);
 
 export interface MyPrompt {
   position: number;
@@ -126,7 +131,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
     sb.from('profile_private').select('birth_date').eq('user_id', uid).single(),
     sb
       .from('profile_photos')
-      .select('id, storage_path, thumb_path, position')
+      .select('id, storage_path, thumb_path, position, status')
       .eq('user_id', uid)
       .order('position'),
     sb.from('profile_interests').select('interest_id').eq('user_id', uid),
@@ -158,6 +163,7 @@ export async function loadMyProfile(sb: Client): Promise<MyProfile> {
       path: x.storage_path,
       thumb: x.thumb_path,
       position: x.position,
+      removed: x.status === 'rejected',
     })),
     interestIds: (interests.data ?? []).map((x) => x.interest_id),
     prompts: (prompts.data ?? []).map((x) => ({

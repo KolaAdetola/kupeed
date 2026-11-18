@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, BadgeCheck, Clock, Repeat } from "lucide-react";
-import { adminCopy, adminOverview, adminReach, type AdminOverview, type AdminReach } from "@campus/shared";
+import { adminCopy, adminOverview, adminPhotoStuck, adminReach, type AdminOverview, type AdminReach } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { useCampus } from "@/components/campus-context";
 import { PageHeader } from "@/components/page-header";
@@ -18,6 +18,7 @@ export function Overview() {
 
   // null = not loaded yet, "unavailable" = the migration isn't applied (or the call failed): the rest still works.
   const [reach, setReach] = useState<AdminReach | null | "unavailable">(null);
+  const [stuck, setStuck] = useState<{ no_photo: number; finished_setup: number; gate_on: boolean } | null>(null);
 
   useEffect(() => {
     if (campusLoading) return;
@@ -27,6 +28,8 @@ export function Overview() {
     setError(null);
     adminOverview(getSupabase(), 30, campusId).then(setData, (e: Error) => setError(e.message));
     adminReach(getSupabase(), campusId).then(setReach, () => setReach("unavailable"));
+    setStuck(null);
+    adminPhotoStuck(getSupabase(), campusId).then(setStuck, () => setStuck(null)); // hidden until the migration is in
   }, [campusId, campusLoading]);
 
   if (error) return <p role="alert" className="rounded-md bg-coral-tint p-4 font-semibold text-ink-fixed">{error}</p>;
@@ -39,6 +42,15 @@ export function Overview() {
     { label: "Active chats · 7d", value: data.active_chats_7d, note: "matches with messages", tone: "" },
     { label: "Matches per day", value: data.matches_per_day, note: "30-day average", tone: "" },
   ];
+  if (stuck) {
+    const ps = adminCopy.photoStuck;
+    kpis.push({
+      label: ps.label,
+      value: stuck.no_photo,
+      note: stuck.gate_on ? ps.note(stuck.finished_setup) : ps.noteOff,
+      tone: stuck.no_photo > 0 ? "bg-sunny-tint text-ink-fixed" : "",
+    });
+  }
   const rc = adminCopy.reach;
   if (reach && reach !== "unavailable") {
     kpis.push(

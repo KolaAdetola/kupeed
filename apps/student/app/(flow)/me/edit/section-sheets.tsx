@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import {
   MIN_PHOTOS,
+  countedPhotos,
   RpcError,
   copy,
   saveBasics,
@@ -169,7 +170,7 @@ function PhotosSheet({
   onPhotos: (photos: MyPhoto[]) => void;
   onClose: () => void;
 }) {
-  const enough = profile.photos.length >= MIN_PHOTOS;
+  const enough = countedPhotos(profile.photos).length >= MIN_PHOTOS;
   return (
     <BottomSheet
       title={c.sections.photos}

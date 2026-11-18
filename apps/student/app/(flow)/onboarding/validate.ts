@@ -2,6 +2,7 @@ import {
   FIRST_NAME_MAX_LENGTH,
   MAX_INTERESTS,
   MIN_PHOTOS,
+  countedPhotos,
   MIN_PROMPTS,
   DEFAULT_MAX_AGE,
   birthDateProblem,
@@ -42,7 +43,7 @@ export function isStepComplete(
 ): boolean {
   switch (step) {
     case 0:
-      return d.photos.length >= MIN_PHOTOS;
+      return countedPhotos(d.photos).length >= MIN_PHOTOS;
     case 1: {
       const name = d.firstName.trim();
       return (

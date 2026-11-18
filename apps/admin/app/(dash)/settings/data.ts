@@ -52,6 +52,20 @@ export async function saveMatchCap(sb: Client, value: number | null, staffId: st
   fail(error);
 }
 
+/** "Require a photo to browse": on by default (require_photo_to_browse). */
+export async function loadPhotoGate(sb: Client): Promise<boolean> {
+  const { data, error } = await sb.from("app_settings").select("value").eq("key", "require_photo_to_browse").maybeSingle();
+  fail(error);
+  return data?.value !== false;
+}
+
+export async function savePhotoGate(sb: Client, value: boolean, staffId: string) {
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key: "require_photo_to_browse", value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  fail(error);
+}
+
 /** "Require a student ID for everyone": off by default. A true/false setting, so it isn't one of the numbers above. */
 export async function loadIdRequired(sb: Client): Promise<boolean> {
   const { data, error } = await sb.from("app_settings").select("value").eq("key", "require_id_verification").maybeSingle();

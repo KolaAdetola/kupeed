@@ -23,6 +23,7 @@ import { FeedSkeleton } from "@/components/skeletons";
 import { CaughtUp } from "@/components/caught-up/caught-up";
 import { Heart } from "@/components/illustrations";
 import { DecisionToast, type DecisionToastState } from "@/components/decision-toast";
+import { PhotoLocked, PhotoPendingNote } from "@/components/photo-gate/photo-locked";
 import { ErrorNote, Spinner, VerificationPill, buttonClass, cx } from "@/components/ui";
 import dynamic from "next/dynamic";
 
@@ -119,7 +120,7 @@ export function TodayFeed() {
   }, [caughtUp, load]);
 
   async function decide(decision: Decision) {
-    if (!feed || feed.state === "not_eligible" || feed.state === "in_couple" || busy) return;
+    if (!feed || feed.state === "not_eligible" || feed.state === "in_couple" || feed.state === "locked" || busy) return;
     const card = feed.cards[0];
     const before = feed;
     closeToast(); // a new decision ends the chance to undo the last one
@@ -176,6 +177,8 @@ export function TodayFeed() {
   if (feed.state === "not_eligible") return <NotEligible status={feed.verification_status} />;
   // In a couple there is no feed: Today hands over to Us.
   if (feed.state === "in_couple") return <ToUs />;
+  // No photo yet: nobody is shown to them, and they see nobody, until they add one.
+  if (feed.state === "locked") return <PhotoLocked />;
 
   const card = feed.cards[0];
   // The last card keeps its stage until it has flown off, then the caught-up screen takes over.
@@ -185,6 +188,7 @@ export function TodayFeed() {
 
   return (
     <>
+      {feed.photo_pending && <PhotoPendingNote />}
       <header className="mb-4 flex flex-col gap-1">
         <h1 className="font-display text-2xl font-bold text-indigo dark:text-ink">
           {feed.state === "caught_up" ? copy.today.batchDone : copy.today.count(feed.total)}

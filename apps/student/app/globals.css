@@ -53,6 +53,26 @@ body {
 }
 .twinkle { animation: twinkle 1.6s ease-in-out infinite; }
 
+/* "Add a photo" on a locked Today: a soft coral glow that breathes (about 1.5s). Only the glow layer's opacity moves.
+ * Reduced motion: no pulse, the glow just stays on as a static highlight. */
+@keyframes gate-glow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+.gate-glow { position: relative; isolation: isolate; }
+.gate-glow::before {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: 0 0 0 3px var(--color-coral), 0 0 28px 6px color-mix(in srgb, var(--color-coral) 55%, transparent);
+  animation: gate-glow 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .gate-glow::before { animation: none; opacity: 0.8; }
+}
+
 /* The three-dot "typing" indicator. */
 @keyframes typing-dot {
   0%, 60%, 100% { transform: translateY(0); opacity: 0.45; }
