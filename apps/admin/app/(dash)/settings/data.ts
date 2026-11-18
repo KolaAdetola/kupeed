@@ -38,6 +38,20 @@ export async function saveRule(sb: Client, key: RuleKey, value: number, staffId:
   fail(error);
 }
 
+/** The optional cap on active matches: null = no limit (the default), or 1-50. The database guards the range. */
+export async function loadMatchCap(sb: Client): Promise<number | null> {
+  const { data, error } = await sb.from("app_settings").select("value").eq("key", "max_active_matches").maybeSingle();
+  fail(error);
+  return typeof data?.value === "number" ? data.value : null;
+}
+
+export async function saveMatchCap(sb: Client, value: number | null, staffId: string) {
+  const { error } = await sb
+    .from("app_settings")
+    .upsert({ key: "max_active_matches", value, updated_by: staffId, updated_at: new Date().toISOString() }, { onConflict: "key" });
+  fail(error);
+}
+
 /** "Require a student ID for everyone": off by default. A true/false setting, so it isn't one of the numbers above. */
 export async function loadIdRequired(sb: Client): Promise<boolean> {
   const { data, error } = await sb.from("app_settings").select("value").eq("key", "require_id_verification").maybeSingle();
@@ -221,15 +235,22 @@ export type Announcement = {
   title: string;
   body: string;
   scheduled_for: string;
+  /** The notification part is done (set at once when no notification was asked for). */
   sent_at: string | null;
   created_at: string;
+  show_banner: boolean;
+  to_team_chat: boolean;
+  send_push: boolean;
+  link_url: string | null;
+  link_label: string | null;
+  banner_until: string | null;
   creator: { display_name: string } | null;
 };
 
 export async function loadAnnouncements(sb: Client): Promise<Announcement[]> {
   const { data, error } = await sb
     .from("announcements")
-    .select("id, title, body, scheduled_for, sent_at, created_at, creator:staff!created_by(display_name)")
+    .select("id, title, body, scheduled_for, sent_at, created_at, show_banner, to_team_chat, send_push, link_url, link_label, banner_until, creator:staff!created_by(display_name)")
     .order("created_at", { ascending: false })
     .limit(50);
   fail(error);
@@ -248,7 +269,17 @@ export async function saveCampusYearLevels(sb: Client, campusId: string, current
 
 export async function createAnnouncement(
   sb: Client,
-  v: { campusId: string; title: string; body: string; scheduledFor: string | null },
+  v: {
+    campusId: string;
+    title: string;
+    body: string;
+    scheduledFor: string | null;
+    showBanner: boolean;
+    toTeamChat: boolean;
+    sendPush: boolean;
+    linkUrl: string | null;
+    linkLabel: string | null;
+  },
   staffId: string,
 ) {
   const { error } = await sb.from("announcements").insert({
@@ -256,15 +287,33 @@ export async function createAnnouncement(
     title: v.title.trim(),
     body: v.body.trim(),
     ...(v.scheduledFor ? { scheduled_for: v.scheduledFor } : {}),
+    show_banner: v.showBanner,
+    to_team_chat: v.toTeamChat,
+    send_push: v.sendPush,
+    link_url: v.linkUrl,
+    link_label: v.linkUrl ? v.linkLabel : null,
     created_by: staffId,
   });
   fail(error);
 }
 
-/** Only unsent announcements can go: once students have received one, it stays on record. */
+/** Only announcements that aren't live yet can go: once students have seen one, it stays on record. */
 export async function deleteAnnouncement(sb: Client, id: string) {
-  const { error } = await sb.from("announcements").delete().eq("id", id).is("sent_at", null);
+  const { error } = await sb.from("announcements").delete().eq("id", id).gt("scheduled_for", new Date().toISOString());
   fail(error);
+}
+
+/** Ends a banner early, for everyone. The Team chat message and the record stay. */
+export async function takeDownBanner(sb: Client, id: string) {
+  const { error } = await sb.from("announcements").update({ banner_until: new Date().toISOString() }).eq("id", id);
+  fail(error);
+}
+
+/** Is it still showing as a banner? (14 days after going live unless taken down.) */
+export function bannerLive(a: Announcement, now = Date.now()): boolean {
+  const live = new Date(a.scheduled_for).getTime() <= now;
+  const until = a.banner_until ? new Date(a.banner_until).getTime() : new Date(a.scheduled_for).getTime() + 14 * 86_400_000;
+  return a.show_banner && live && until > now;
 }
 
 // ---- Team (staff) ----------------------------------------------------------------

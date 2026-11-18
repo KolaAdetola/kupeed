@@ -5,6 +5,7 @@ import {
   PUSH_MOMENT_EVENT,
   clearPushMoment,
   copy,
+  installMomentPending,
   enablePush,
   pushPromptToShow,
   snoozePushPrompt,
@@ -14,7 +15,6 @@ import { getSupabase } from "@/lib/supabase/client";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui";
-import { IosInstallGuide } from "./ios-install-guide";
 
 const c = copy.notifications;
 const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
@@ -24,7 +24,7 @@ const DELAY_MS = 4000;
 /**
  * The soft question. It is never shown on page load: only a few seconds after a good moment (finishing setup, a first match),
  * and the browser's own permission prompt is only called when the student taps Turn on. "Not now" is remembered for 7 days.
- * On iPhone in Safari it shows the Add to Home Screen guide instead, because push only works for an installed app.
+ * On iPhone without the Home Screen app it shows nothing: the Add to Home Screen offer (components/install) covers that.
  */
 export function PushPromptHost() {
   const [prompt, setPrompt] = useState<PushPrompt>(null);
@@ -33,7 +33,11 @@ export function PushPromptHost() {
 
   const check = useCallback(() => {
     if (!VAPID_PUBLIC_KEY) return;
-    pushPromptToShow().then(setPrompt, () => {});
+    // The Add to Home Screen offer goes first; when it closes it fires the push moment again, so this asks after it.
+    if (installMomentPending()) return;
+    // On iPhone without the Home Screen app, the install guide (with its notifications note) is what helps, and the install
+    // host offers it at the same moments: no second sheet here.
+    pushPromptToShow().then((p) => setPrompt(p === "ios_install" ? null : p), () => {});
   }, []);
 
   useEffect(() => {
@@ -88,14 +92,6 @@ export function PushPromptHost() {
             <Button variant="ghost" onClick={notNow} disabled={busy}>
               {c.prompt.notNow}
             </Button>
-          </div>
-        </BottomSheet>
-      )}
-      {prompt === "ios_install" && (
-        <BottomSheet title={c.ios.title} onClose={notNow}>
-          <div className="flex flex-col gap-4 pb-2">
-            <IosInstallGuide />
-            <Button onClick={notNow}>{c.ios.gotIt}</Button>
           </div>
         </BottomSheet>
       )}

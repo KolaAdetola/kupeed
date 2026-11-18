@@ -1,12 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Heart, Home, MessageCircle, User } from "lucide-react";
 import { transitionTypesFor } from "@/lib/tab-transitions";
 import { cx } from "@/components/ui";
 import { useCouple } from "@/components/couples/couple-provider";
-import { copy } from "@campus/shared";
+import { TEAM_CHAT_READ_EVENT, copy, getTeamChatSummary } from "@campus/shared";
+import { getSupabase } from "@/lib/supabase/client";
 
 const TABS = [
   { href: "/today", label: "Today", icon: Home },
@@ -29,6 +31,7 @@ export function TabBarFallback() {
 /** Students in an active couple get Us and Chat instead of Today and Matches; Chat opens their conversation. */
 function TabNav({ path }: { path: string }) {
   const { status } = useCouple();
+  const teamUnread = useTeamUnread(path);
   const tabs =
     status?.status === "active"
       ? [
@@ -47,6 +50,8 @@ function TabNav({ path }: { path: string }) {
     >
       {tabs.map(({ href, label, icon: Icon }) => {
         const active = path === href || path.startsWith(`${href}/`);
+        // Unread Kupeed Team messages: a dot on Matches. A dot, not a number, and never for anything about other people.
+        const dot = href === "/matches" && teamUnread;
         return (
           <Link
             key={href}
@@ -58,11 +63,35 @@ function TabNav({ path }: { path: string }) {
               active ? "bg-coral-tint font-bold text-ink-fixed" : "font-semibold text-muted",
             )}
           >
-            <Icon aria-hidden className="size-6" />
+            <span className="relative">
+              <Icon aria-hidden className="size-6" />
+              {dot && <span aria-hidden className="absolute -top-0.5 -right-1 size-2.5 rounded-full bg-coral ring-2 ring-card" />}
+            </span>
             {label}
+            {dot && <span className="sr-only">, {copy.announcements.tabDot}</span>}
           </Link>
         );
       })}
     </nav>
   );
+}
+
+/** True when the Kupeed Team chat has something unread. Checked on each navigation, and cleared as soon as the chat is read. */
+function useTeamUnread(path: string): boolean {
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    if (!path) return;
+    let alive = true;
+    getTeamChatSummary(getSupabase()).then(
+      (s) => alive && setUnread(s.unread > 0),
+      () => {}, // no dot if it can't load
+    );
+    const cleared = () => setUnread(false);
+    window.addEventListener(TEAM_CHAT_READ_EVENT, cleared);
+    return () => {
+      alive = false;
+      window.removeEventListener(TEAM_CHAT_READ_EVENT, cleared);
+    };
+  }, [path]);
+  return unread;
 }

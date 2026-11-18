@@ -12,6 +12,7 @@ import {
   copy,
   getAgeRules,
   getYearStatus,
+  markInstallMoment,
   markPushMoment,
   setYearWaitlist,
   type YearLevel,
@@ -194,6 +195,7 @@ export function OnboardingFlow() {
       // The server checks everything again and tells us exactly what's missing.
       const res = await completeOnboarding(getSupabase());
       if (res.ok) {
+        markInstallMoment("setup"); // offered once: Add to Home Screen first (on iPhone, notifications need it)
         markPushMoment(); // finishing setup is a good moment to offer notifications (asked softly, a few seconds later)
         // Verified: offer the optional "Your vibe" questions first (one tap skips straight to Today).
         const destination = res.verification_status === "verified" ? "/me/vibe?from=setup" : "/verify";

@@ -20,6 +20,7 @@ import type {
   ReportSource,
   UserAction,
   UserFilter,
+  MyActivity,
 } from './types';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -70,6 +71,20 @@ export const getProfileCard = (sb: Client, userId: string) =>
 
 export const recordDecision = (sb: Client, userId: string, decision: Decision) =>
   call<DecisionResult>(sb, 'record_decision', { p_target: userId, p_decision: decision });
+
+/** Takes back your own decision within 10 seconds, if it didn't make a match. Needs 20261207000000_undo_decision.sql. */
+export const undoDecision = (sb: Client, userId: string) => call<{ undone: boolean }>(sb, 'undo_decision', { p_target: userId });
+
+/**
+ * Activity: only your OWN actions. The people you said Interested to (not matched yet) and the requests you sent. Never who
+ * said Interested to you, and a declined request looks exactly like a waiting one. Needs 20261208000000_activity.sql.
+ */
+export const getMyActivity = (sb: Client) => call<MyActivity>(sb, 'get_my_activity');
+/** Silent: the other person is never told. */
+export const withdrawInterest = (sb: Client, userId: string) => call<void>(sb, 'withdraw_interest', { p_target: userId });
+/** Silent: the request leaves their inbox (or, if it was already declined, it simply stays declined). */
+export const withdrawConnectionRequest = (sb: Client, requestId: string) =>
+  call<void>(sb, 'withdraw_connection_request', { p_request: requestId });
 
 export const getMyMatches = (sb: Client) => call<MatchSummary[]>(sb, 'get_my_matches');
 

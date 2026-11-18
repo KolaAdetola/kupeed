@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { useStaff } from "@/components/staff-gate";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
-import { RULES, loadIdRequired, loadRules, saveIdRequired, saveRule, type RuleKey } from "./data";
+import { RULES, loadIdRequired, loadMatchCap, loadRules, saveIdRequired, saveMatchCap, saveRule, type RuleKey } from "./data";
 import { Intro, Message, Row } from "./section-ui";
 
 const c = adminCopy.settings;
@@ -18,6 +18,10 @@ export function RulesSection() {
   const [draft, setDraft] = useState<Record<RuleKey, string>>({} as Record<RuleKey, string>);
   const [busy, setBusy] = useState<RuleKey | null>(null);
   const [idRequired, setIdRequired] = useState<boolean | null>(null);
+  /** The saved cap (null = no limit), and the form: on/off and the number being typed. undefined = still loading. */
+  const [cap, setCap] = useState<number | null | undefined>(undefined);
+  const [capOn, setCapOn] = useState(false);
+  const [capDraft, setCapDraft] = useState("");
   const [ok, setOk] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +30,10 @@ export function RulesSection() {
       const rules = await loadRules(getSupabase());
       setSaved(rules);
       setIdRequired(await loadIdRequired(getSupabase()).catch(() => false));
+      const savedCap = await loadMatchCap(getSupabase()).catch(() => null);
+      setCap(savedCap);
+      setCapOn(savedCap !== null);
+      setCapDraft(savedCap === null ? "" : String(savedCap));
       setDraft(Object.fromEntries(Object.entries(rules).map(([k, v]) => [k, String(v)])) as Record<RuleKey, string>);
     } catch {
       setError(c.loadFailed);
@@ -54,6 +62,23 @@ export function RulesSection() {
       setError((e as Error).message);
     } finally {
       setBusy(null);
+    }
+  }
+
+  async function saveCap() {
+    const value = capOn ? Number(capDraft) : null;
+    if (value !== null && (!Number.isInteger(value) || value < 1 || value > 50)) {
+      setOk(null);
+      return setError(c.rules.matchCap.range);
+    }
+    setError(null);
+    setOk(null);
+    try {
+      await saveMatchCap(getSupabase(), value, staff.user_id);
+      setCap(value);
+      setOk(c.saved);
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -110,6 +135,45 @@ export function RulesSection() {
             </Row>
           );
         })}
+
+        <Row>
+          <fieldset className="flex flex-col gap-3" disabled={!canEdit || cap === undefined}>
+            <legend className="flex flex-col gap-1">
+              <span className="text-sm font-bold">{c.rules.matchCap.label}</span>
+              <span className="text-sm text-muted">{c.rules.matchCap.hint}</span>
+            </legend>
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                <input type="radio" name="match-cap" checked={!capOn} onChange={() => setCapOn(false)} className="size-4 accent-coral" />
+                {c.rules.matchCap.noLimit}
+              </label>
+              <label className="flex min-h-11 items-center gap-2 text-sm font-semibold">
+                <input type="radio" name="match-cap" checked={capOn} onChange={() => setCapOn(true)} className="size-4 accent-coral" />
+                {c.rules.matchCap.limit}
+              </label>
+              {capOn && (
+                <Input
+                  aria-label={c.rules.matchCap.label}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={50}
+                  className="w-28"
+                  value={capDraft}
+                  onChange={(e) => setCapDraft(e.target.value)}
+                />
+              )}
+              {canEdit && (
+                <Button
+                  disabled={busy !== null || (capOn ? capDraft === String(cap ?? "") : cap === null)}
+                  onClick={saveCap}
+                >
+                  {c.save}
+                </Button>
+              )}
+            </div>
+          </fieldset>
+        </Row>
 
         <Row>
           <div className="flex flex-col gap-1">

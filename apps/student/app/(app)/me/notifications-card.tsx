@@ -5,6 +5,7 @@ import { Bell } from "lucide-react";
 import {
   NOTIFICATION_KEYS,
   PushError,
+  blockedHelpFor,
   copy,
   disablePush,
   enablePush,
@@ -17,7 +18,7 @@ import {
   type PushState,
 } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
-import { IosInstallGuide } from "@/components/push/ios-install-guide";
+import { InstallSheet } from "@/components/install/install-guide";
 import { ErrorNote, cx } from "@/components/ui";
 
 const c = copy.notifications;
@@ -78,6 +79,7 @@ export function NotificationsCard({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [testNote, setTestNote] = useState<string | null>(null);
+  const [installing, setInstalling] = useState(false);
 
   useEffect(() => {
     getPushState().then(setState, () => setState("unsupported"));
@@ -152,6 +154,8 @@ export function NotificationsCard({ userId }: { userId: string }) {
   else if (state === "off") status = c.off;
 
   const canToggle = Boolean(VAPID_PUBLIC_KEY) && (state === "on" || state === "off");
+  // The short status the student sees first: On, Off, Blocked, Add to Home Screen first.
+  const pill = !VAPID_PUBLIC_KEY || state === null ? null : c.status[state];
 
   return (
     <section aria-labelledby="notifications-title" className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-soft">
@@ -169,19 +173,58 @@ export function NotificationsCard({ userId }: { userId: string }) {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
+      {pill && (
+        <p className="flex items-center gap-2 text-sm">
+          <span className="font-semibold text-muted">{c.statusLabel}</span>
+          <span
+            className={cx(
+              "rounded-full px-3 py-1 font-bold",
+              state === "on" ? "bg-mint-tint text-ink-fixed" : state === "blocked" ? "bg-coral-tint text-ink-fixed" : state === "needs_install" ? "bg-sunny-tint text-ink-fixed" : "bg-sunk text-ink",
+            )}
+          >
+            {pill}
+          </span>
+        </p>
+      )}
+
       {state !== null && (
         <div className="flex flex-col gap-2">
           {canToggle ? (
             <Switch id="push-master" label={c.master} hint={status ?? undefined} checked={on} disabled={busy} onChange={on ? turnOff : turnOn} />
           ) : (
-            status && (
-              <p role="status" className={cx("text-sm font-semibold", state === "blocked" ? "text-coral-text" : "text-muted")}>
+            status && state !== "blocked" && state !== "needs_install" && (
+              <p role="status" className="text-sm font-semibold text-muted">
                 {status}
               </p>
             )
           )}
-          {state === "blocked" && <p className="text-sm text-muted">{c.blockedHelp}</p>}
-          {state === "needs_install" && <IosInstallGuide />}
+          {state === "blocked" && (
+            <div className="flex flex-col gap-2">
+              <p className="text-sm text-muted">{c.blockedSteps.intro}</p>
+              <ol className="flex flex-col gap-1.5">
+                {c.blockedSteps[blockedHelpFor()].map((step, i) => (
+                  <li key={step} className="flex items-start gap-3 rounded-2xl bg-sunk px-3 py-2 text-sm font-semibold">
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-coral text-xs font-bold text-ink-fixed">{i + 1}</span>
+                    <span className="flex-1">{step}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+          {state === "needs_install" && (
+            <div className="flex flex-col gap-2">
+              <p className="rounded-2xl bg-sunny-tint px-4 py-3 text-sm font-semibold text-ink-fixed">{copy.install.iosPush}</p>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => setInstalling(true)}
+                className="flex min-h-12 items-center justify-center rounded-full bg-sunk px-5 font-bold ring-2 ring-outline"
+              >
+                {c.showInstall}
+              </button>
+            </div>
+          )}
+          {installing && <InstallSheet forPush onClose={() => setInstalling(false)} />}
         </div>
       )}
 

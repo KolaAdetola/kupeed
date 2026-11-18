@@ -58,7 +58,7 @@ export interface HandleCard {
 export type ConnectBlocked = 'paused' | 'in_couple' | 'couple_pause' | 'not_active';
 
 /** The reasons send_connection_request refuses, as hints on the error. Nothing about the other person is ever one of them. */
-export const CONNECT_ERROR_HINTS = ['paused', 'in_couple', 'couple_pause', 'not_active', 'not_eligible', 'rate_limited', 'too_many_pending'] as const;
+export const CONNECT_ERROR_HINTS = ['paused', 'in_couple', 'couple_pause', 'not_active', 'not_eligible', 'rate_limited', 'too_many_pending', 'match_cap'] as const;
 export type ConnectErrorHint = (typeof CONNECT_ERROR_HINTS)[number];
 
 export interface ConnectionRequest {

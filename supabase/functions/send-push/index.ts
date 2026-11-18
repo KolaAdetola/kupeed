@@ -288,11 +288,12 @@ async function picksPush(mode: "morning" | "unlock"): Promise<Outcome> {
   return { sent, removed, failed };
 }
 
-/** Announcements whose time has come. Marking one sent is also what makes it visible to students. */
+/** Announcements whose time has come that asked for a notification. Students see them in the app from scheduled_for on. */
 async function announcements(): Promise<Outcome> {
   const { data: due } = await db
     .from("announcements")
-    .select("id, campus_id, title, body, audience")
+    .select("id, campus_id, title, body, audience, to_team_chat")
+    .eq("send_push", true) // the in-app-only ones are marked done when they're saved (20261210000000_announcements.sql)
     .is("sent_at", null)
     .lte("scheduled_for", new Date().toISOString())
     .order("scheduled_for")
@@ -326,7 +327,7 @@ async function announcements(): Promise<Outcome> {
           kind: "announcement",
           title: a.title,
           body: a.body,
-          url: "/safety",
+          url: a.to_team_chat ? "/matches/team" : "/today",
           tag: `announcement-${a.id}`,
         }));
         sent += r.sent;

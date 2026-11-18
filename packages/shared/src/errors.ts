@@ -23,6 +23,7 @@ export function friendlyError(e: unknown, fallback: string = copy.errors.generic
   if (code === '42501' || /permission denied|row-level security/i.test(message)) {
     return copy.errors.notAllowed;
   }
+  if (err.hint === 'match_cap') return copy.errors.matchCap;
   if ((code === 'P0001' || code === 'P0002') && message) return message;
   return fallback;
 }

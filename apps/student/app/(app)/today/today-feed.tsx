@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useCallback, useEffect, useState, ViewTransition } from "react";
+import { startTransition, useCallback, useEffect, useRef, useState, ViewTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -9,6 +9,7 @@ import {
   friendlyError,
   getMyFeed,
   recordDecision,
+  undoDecision,
   type DailyFeed,
   type Decision,
   type DecisionResult,
@@ -21,6 +22,7 @@ import { DecisionBar, ProfileArticle } from "@/components/match-card";
 import { FeedSkeleton } from "@/components/skeletons";
 import { CaughtUp } from "@/components/caught-up/caught-up";
 import { Heart } from "@/components/illustrations";
+import { DecisionToast, type DecisionToastState } from "@/components/decision-toast";
 import { ErrorNote, Spinner, VerificationPill, buttonClass, cx } from "@/components/ui";
 import dynamic from "next/dynamic";
 
@@ -31,7 +33,7 @@ const MatchCelebration = dynamic(() => import("@/components/match-celebration").
  * How a card arrives and leaves. All under 300ms; with "reduce motion" on, only the opacity
  * part plays (see MotionProvider), so it fades instead of flying.
  *  - fan:   the very first card of a session fans in from slightly off-angle
- *  - exit:  Interested sends it right, Pass drops it down
+ *  - exit:  Interested sends it right, Pass slides it left
  */
 function makeCardVariants(reduce: boolean, pose: <A, B>(start: A, rest: B) => A | B) {
   return {
@@ -43,7 +45,7 @@ function makeCardVariants(reduce: boolean, pose: <A, B>(start: A, rest: B) => A 
         ? { opacity: 0, transition: { duration: 0.15 } } // fades where it is: no flying, no tilting
         : decision === "interested"
           ? { x: 480, rotate: 12, opacity: 0, transition: { duration: 0.22, ease: "easeIn" as const } }
-          : { y: 480, rotate: -3, opacity: 0, transition: { duration: 0.22, ease: "easeIn" as const } },
+          : { x: -480, rotate: -12, opacity: 0, transition: { duration: 0.22, ease: "easeIn" as const } },
   };
 }
 
@@ -75,10 +77,23 @@ export function TodayFeed() {
   const [leaving, setLeaving] = useState<Decision | null>(null);
   /** True until the first decision: the cards fan in only once, on first load. */
   const [fanIn, setFanIn] = useState(true);
+  const [toast, setToast] = useState<DecisionToastState>(null);
+  /** The Interested that can still be taken back: who, and the feed exactly as it was before the tap. */
+  const undoable = useRef<{ userId: string; before: DailyFeed } | null>(null);
+  /** Bumped by every load and every undo, so an older answer that arrives late never overwrites a newer state. */
+  const loadSeq = useRef(0);
+  const toastSeq = useRef(0);
+
+  const closeToast = useCallback(() => {
+    undoable.current = null;
+    setToast(null);
+  }, []);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const next = await getMyFeed(getSupabase());
+      if (seq !== loadSeq.current) return;
       // Sign every card's first photo in one batch now, and load the first two images, so the cards open ready.
       const firsts = next.cards.map((c) => c.profile.photos[0]?.path);
       requestSignedUrls(firsts);
@@ -106,6 +121,8 @@ export function TodayFeed() {
   async function decide(decision: Decision) {
     if (!feed || feed.state === "not_eligible" || feed.state === "in_couple" || busy) return;
     const card = feed.cards[0];
+    const before = feed;
+    closeToast(); // a new decision ends the chance to undo the last one
     setBusy(true);
     setError(null);
     setFanIn(false);
@@ -114,7 +131,12 @@ export function TodayFeed() {
     try {
       const result = await recordDecision(getSupabase(), card.profile.user_id, decision);
       await sleep(Math.max(0, 150 - (performance.now() - startedAt))); // let the stamp land before the card leaves
+      // A match straight away: the celebration says it all, no toast. Otherwise Interested gets "Sent" with Undo; Pass is silent.
       if (result.matched) setMatch(result);
+      else if (decision === "interested") {
+        undoable.current = { userId: card.profile.user_id, before };
+        setToast({ id: ++toastSeq.current, message: copy.today.sent, action: true });
+      }
       const cards = feed.cards.slice(1);
       preloadPhotos([cards[1]?.profile.photos[0]?.path]); // the card after the next one
       setExpanded(false);
@@ -129,6 +151,25 @@ export function TodayFeed() {
     }
   }
 
+  async function undo() {
+    const pending = undoable.current;
+    if (!pending || busy) return;
+    undoable.current = null;
+    setBusy(true);
+    try {
+      await undoDecision(getSupabase(), pending.userId);
+      loadSeq.current++; // a "what's next" load started by the last card must not replace the restored card
+      setLeaving(null);
+      setExpanded(false);
+      setFeed(pending.before);
+      setToast({ id: ++toastSeq.current, message: copy.today.undone });
+    } catch {
+      setToast({ id: ++toastSeq.current, message: copy.today.undoFailed });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (error && !feed) return <ErrorNote>{error}</ErrorNote>;
   if (!feed) return <FeedSkeleton />;
 
@@ -137,6 +178,8 @@ export function TodayFeed() {
   if (feed.state === "in_couple") return <ToUs />;
 
   const card = feed.cards[0];
+  // The last card keeps its stage until it has flown off, then the caught-up screen takes over.
+  const onStage = Boolean(card) || leaving !== null;
   const seen = feed.total - feed.remaining;
   const peeks = Math.min(Math.max(feed.remaining - 1, 0), 2); // cards waiting behind the top one
 
@@ -157,7 +200,7 @@ export function TodayFeed() {
 
       {error && <ErrorNote>{error}</ErrorNote>}
 
-      {card ? (
+      {onStage ? (
         <div className="flex flex-col gap-5">
           <div className="relative isolate">
             {/* The cards waiting behind this one, fanned out. They fan in once, on first load. */}
@@ -173,6 +216,7 @@ export function TodayFeed() {
             ))}
 
             <AnimatePresence mode="wait" custom={leaving} onExitComplete={() => setLeaving(null)}>
+              {card && (
               <motion.div
                 key={card.suggestion_id}
                 custom={leaving}
@@ -188,20 +232,26 @@ export function TodayFeed() {
                 </ViewTransition>
                 {leaving === "interested" && <HeartStamp />}
               </motion.div>
+              )}
             </AnimatePresence>
           </div>
 
+          {card && (
           <DecisionBar
             busy={busy}
+            popped={leaving === "interested"}
             expanded={expanded}
             onToggle={() => startTransition(() => setExpanded((v) => !v))}
             onPass={() => decide("pass")}
             onInterested={() => decide("interested")}
           />
+          )}
         </div>
       ) : (
         <CaughtUp feed={feed} onRefresh={load} />
       )}
+
+      <DecisionToast toast={toast} durationMs={toast?.action ? 5000 : 2500} actionLabel={copy.today.undo} onAction={undo} onDone={closeToast} />
 
       {match?.matched && match.other && match.match_id && (
         <MatchCelebration other={match.other} matchId={match.match_id} onClose={() => setMatch(null)} />

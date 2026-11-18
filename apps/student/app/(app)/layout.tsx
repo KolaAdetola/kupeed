@@ -4,9 +4,11 @@ import { ConsentGate } from "@/components/consent-gate";
 import { YearLevelGate } from "@/components/year-level-gate";
 import { AccountGate } from "@/components/account-gate";
 import { NoticesBanner } from "@/components/notices-banner";
+import { AnnouncementBanner } from "@/components/announcements/announcement-banner";
 import { CheckInBanner } from "@/components/meetup/check-in-banner";
 import { CoupleProvider } from "@/components/couples/couple-provider";
 import { PushPromptHost } from "@/components/push/push-prompt";
+import { InstallPromptHost } from "@/components/install/install-prompt-host";
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +23,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Suspense fallback={null}>
               <NoticesBanner />
             </Suspense>
+            <Suspense fallback={null}>
+              <AnnouncementBanner />
+            </Suspense>
             {children}
+            <InstallPromptHost />
             <PushPromptHost />
             <Suspense fallback={<TabBarFallback />}>
               <TabBar />

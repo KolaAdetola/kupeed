@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AtSign, BadgeCheck, Search, Sparkles } from "lucide-react";
-import { copy, friendlyError, getMyConnectionRequests, getMyMatches, getPastChats, type ConnectionRequest, type MatchSummary, type PastChat } from "@campus/shared";
+import { copy, friendlyError, getMyConnectionRequests, getMyMatches, getPastChats, getTeamChatSummary, type ConnectionRequest, type MatchSummary, type PastChat, type TeamChatSummary } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 import { requestSignedUrls } from "@/lib/use-signed-urls";
 import { ProfilePhoto } from "@/components/profile-photo";
@@ -11,6 +11,7 @@ import { MatchesSkeleton } from "@/components/skeletons";
 import { ErrorNote, cx } from "@/components/ui";
 import { FindSheet } from "@/components/handle/find-sheet";
 import { RequestsSection } from "@/components/handle/requests-section";
+import { KupeedAvatar, KupeedTeamName } from "@/components/announcements/kupeed-avatar";
 
 function timeAgo(iso: string) {
   const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
@@ -27,6 +28,7 @@ export function MatchesList() {
   const [requests, setRequests] = useState<ConnectionRequest[]>([]);
   const [past, setPast] = useState<PastChat[]>([]);
   const [finding, setFinding] = useState(false);
+  const [team, setTeam] = useState<TeamChatSummary | null>(null);
   const [query, setQuery] = useState("");
 
   const loadMatches = useCallback(() => {
@@ -65,6 +67,8 @@ export function MatchesList() {
     loadMatches();
     loadRequests();
     loadPast();
+    // The pinned Kupeed Team chat. Not a match: it never counts toward matches or the cap. Hidden if it can't load.
+    getTeamChatSummary(getSupabase()).then(setTeam, () => {});
   }, [loadMatches, loadRequests, loadPast]);
 
   if (error) return <ErrorNote>{error}</ErrorNote>;
@@ -109,6 +113,28 @@ export function MatchesList() {
   return (
     <div className="flex flex-col gap-6">
       {toolbar}
+      {team && !needle && (
+        <Link
+          href="/matches/team"
+          className="flex min-h-16 items-center gap-3 rounded-3xl bg-card p-3 shadow-soft"
+        >
+          <KupeedAvatar className="size-14" />
+          <span className="flex min-w-0 flex-1 flex-col">
+            <KupeedTeamName className="font-bold" />
+            <span className={cx("truncate text-sm", team.unread ? "font-semibold" : "text-muted")}>
+              {team.last?.title ?? copy.announcements.teamPreviewEmpty}
+            </span>
+          </span>
+          <span className="flex flex-col items-end gap-1.5">
+            {team.last && <span className="text-xs text-muted">{timeAgo(team.last.at)}</span>}
+            {team.unread > 0 && (
+              <span className="flex size-5 items-center justify-center rounded-full bg-coral text-[11px] font-bold text-ink-fixed">
+                {team.unread}
+              </span>
+            )}
+          </span>
+        </Link>
+      )}
       <RequestsSection
         requests={requests}
         onChanged={() => {

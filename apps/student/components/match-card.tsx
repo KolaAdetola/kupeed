@@ -1,10 +1,10 @@
 "use client";
 
-import { motion } from "motion/react";
+import { motion, useAnimate } from "motion/react";
 import { BookOpen, GraduationCap, Heart, Home, X } from "lucide-react";
 import { copy, intentLabels, type ProfileCard } from "@campus/shared";
 import { ProfilePhoto } from "@/components/profile-photo";
-import { haptic } from "@/lib/motion";
+import { haptic, usePose } from "@/lib/motion";
 import { Sticker, VerifiedBadge, cx } from "@/components/ui";
 import { Banner } from "@/components/profile-view/banner";
 import { usePhotoViewer } from "@/components/photo-viewer/photo-viewer";
@@ -162,17 +162,22 @@ export function MatchCard({ profile }: { profile: ProfileCard }) {
  */
 export function DecisionBar({
   busy,
+  popped = false,
   expanded,
   onToggle,
   onPass,
   onInterested,
 }: {
   busy?: boolean;
+  /** The heart stays filled while an Interested is on its way. */
+  popped?: boolean;
   expanded: boolean;
   onToggle: () => void;
   onPass: () => void;
   onInterested: () => void;
 }) {
+  const { reduce } = usePose();
+  const [heart, animateHeart] = useAnimate<HTMLSpanElement>();
   return (
     <div className="flex items-center justify-center gap-6">
       <motion.button
@@ -203,13 +208,19 @@ export function DecisionBar({
         disabled={busy}
         onClick={() => {
           haptic(15);
+          // The heart pops (fills and bounces) so the tap is felt before the card flies. Reduced motion: it just fills.
+          if (heart.current) {
+            animateHeart(heart.current, reduce ? { opacity: [0.6, 1] } : { scale: [1, 1.35, 0.95, 1] }, { duration: reduce ? 0.15 : 0.28 });
+          }
           onInterested();
         }}
         whileTap={{ scale: 0.86 }}
         transition={{ duration: 0.1 }}
-        className="flex size-20 items-center justify-center rounded-full bg-coral text-ink-fixed shadow-chunky-coral active:translate-y-1 disabled:opacity-60"
+        className="group flex size-20 items-center justify-center rounded-full bg-coral text-ink-fixed shadow-chunky-coral active:translate-y-1 disabled:opacity-60"
       >
-        <Heart className="size-9" strokeWidth={2.4} />
+        <span ref={heart} className="flex">
+          <Heart className={cx("size-9 transition-[fill]", popped && "fill-current")} strokeWidth={2.4} />
+        </span>
       </motion.button>
     </div>
   );

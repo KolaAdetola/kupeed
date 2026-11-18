@@ -25,3 +25,5 @@ export * from './photo-crop';
 export * from './batch-stats';
 export * from './interest-tags';
 export * from './vibe';
+export * from './announcements';
+export * from './install';

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { syncPush } from "@campus/shared";
+import { captureInstallPrompt, syncPush } from "@campus/shared";
 import { getSupabase } from "@/lib/supabase/client";
 
 /**
@@ -12,6 +12,7 @@ import { getSupabase } from "@/lib/supabase/client";
  */
 export function ServiceWorkerRegister() {
   useEffect(() => {
+    captureInstallPrompt(); // keep Chrome's install prompt for our own "Install Kupeed" button
     if (!("serviceWorker" in navigator)) return;
     (async () => {
       if (process.env.NODE_ENV === "production") {

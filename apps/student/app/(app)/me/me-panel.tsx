@@ -9,6 +9,7 @@ import { getSupabase } from "@/lib/supabase/client";
 import { shareInvite } from "@/lib/share-invite";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { useToast } from "@/components/toast";
+import { InstallRow } from "@/components/install/install-row";
 import { ProfileView } from "@/components/profile-view/profile-view";
 import { ErrorNote, Spinner, VerificationPill } from "@/components/ui";
 import { HandleCard } from "@/components/handle/handle-card";
@@ -144,6 +145,7 @@ export function MePanel() {
                 </span>
                 <ChevronRight aria-hidden className="size-5 text-muted" />
               </Link>
+              <InstallRow className={row} />
               <Link href="/me/notices" className={row}>
                 <Bell aria-hidden className="size-5 text-indigo dark:text-ink" />
                 <span className="flex flex-1 flex-col">

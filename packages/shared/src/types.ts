@@ -318,3 +318,22 @@ export interface AdminSafetyInsights {
     last_action: { action: string; at: string } | null;
   }[];
 }
+
+/** One row in Activity: the minimal card. No age, no handle unless you found them by it, nothing about their side. */
+export interface ActivityPerson {
+  user_id: string;
+  first_name: string;
+  course: string | null;
+  year_level: string | null;
+  photo: { path: string; thumb: string | null } | null;
+  /** When you did it. */
+  at: string;
+}
+export interface ActivityRequest extends ActivityPerson {
+  request_id: string;
+  handle: string | null;
+}
+export interface MyActivity {
+  interested: ActivityPerson[];
+  requests: ActivityRequest[];
+}
