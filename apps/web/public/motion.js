@@ -204,7 +204,8 @@
             gsap.to(line, { autoAlpha: 1, x: link.offsetLeft, width: link.offsetWidth, duration: DUR.s, ease: EASE.out, overwrite: "auto" });
           };
           links.forEach(function (link) {
-            var section = $(link.getAttribute("href"));
+            var href = link.getAttribute("href") || "";
+            var section = href.charAt(0) === "#" ? $(href) : null;
             if (!section) return;
             ScrollTrigger.create({
               trigger: section,

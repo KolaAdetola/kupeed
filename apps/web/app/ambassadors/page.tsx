@@ -3,16 +3,17 @@ import Link from "next/link";
 import { landing } from "@campus/shared/landing-copy";
 import { waitlistEndpoint } from "@campus/shared/waitlist";
 import { Logo } from "@/components/logo";
+import { buildMetadata } from "@/lib/seo";
 import { SUPABASE_URL, TURNSTILE_SITE_KEY } from "@/lib/site";
 
 const a = landing.ambassador;
 const f = a.fields;
 
-export const metadata: Metadata = {
+export const metadata: Metadata = buildMetadata({
   title: a.meta.title,
   description: a.meta.description,
-  alternates: { canonical: "/ambassadors" },
-};
+  path: "/ambassadors",
+});
 
 /** The wording the browser script needs, as JSON the page is built with (never executed). */
 function CopyJson() {

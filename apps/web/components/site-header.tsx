@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { landing } from "@campus/shared/landing-copy";
 import { MenuIcon } from "./icons";
 import { Logo } from "./logo";
@@ -30,10 +31,10 @@ export function SiteHeader() {
           <span data-nav-underline aria-hidden className="pointer-events-none absolute bottom-1 left-0 h-0.5 w-0 rounded-full bg-coral opacity-0" />
         </nav>
         <div className="flex items-center gap-2">
-          <a href="#waitlist" data-join aria-label={n.cta} className={join}>
+          <Link href="/#waitlist" data-join aria-label={n.cta} className={join}>
             <span className="sm:hidden">{n.ctaShort}</span>
             <span className="hidden sm:inline">{n.cta}</span>
-          </a>
+          </Link>
           <details data-menu className="relative lg:hidden">
             <summary
               aria-label={n.menu}

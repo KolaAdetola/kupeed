@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { landing } from "@campus/shared/landing-copy";
-import { LEGAL, SOCIALS, SUPPORT_EMAIL } from "@/lib/site";
+import { APP_URL, LEGAL, SOCIALS, SUPPORT_EMAIL } from "@/lib/site";
 import {
   BadgeCheckIcon,
   ChatBubbleIcon,
@@ -12,6 +13,7 @@ import {
   MapPinIcon,
   PlusIcon,
   ShieldCheckIcon,
+  SnapchatIcon,
   SparkleIcon,
   TikTokIcon,
   XIcon,
@@ -98,6 +100,37 @@ export function TrustStrip() {
         <div className="marquee-track">
           {list(false)}
           {list(true)}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function WhatIsKupeed() {
+  const w = landing.whatIs;
+  return (
+    <section id="what-is-kupeed" className={`${wrap} pt-16 sm:pt-20`}>
+      <div className="rounded-[32px] bg-card p-6 shadow-soft sm:p-10">
+        <p className={eyebrow}>{w.eyebrow}</p>
+        <h2 className={`${h2} mt-3 max-w-2xl`}>{w.title}</h2>
+        <div className="mt-5 grid gap-4 text-base leading-relaxed text-muted md:grid-cols-3 md:gap-6">
+          {w.paragraphs.map((p) => (
+            <p key={p}>{p}</p>
+          ))}
+        </div>
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm font-bold text-coral-text">
+          <Link href="/universities/nile-university" className="inline-flex min-h-11 items-center underline underline-offset-4">
+            Kupeed at Nile University
+          </Link>
+          <Link href="/about" className="inline-flex min-h-11 items-center underline underline-offset-4">
+            About Kupeed
+          </Link>
+          <Link href="/safety" className="inline-flex min-h-11 items-center underline underline-offset-4">
+            Safety &amp; verification
+          </Link>
+          <a href={APP_URL} className="inline-flex min-h-11 items-center text-indigo underline underline-offset-4">
+            Open student app (invite code required)
+          </a>
         </div>
       </div>
     </section>
@@ -315,14 +348,14 @@ export function FinalCta() {
           </h2>
           <p className="font-medium">{c.body}</p>
         </div>
-        <a
-          href="#waitlist"
+        <Link
+          href="/#waitlist"
           data-join
           data-magnetic
           className="font-display inline-flex min-h-14 shrink-0 items-center rounded-[20px] bg-indigo px-7 text-lg font-semibold text-cream shadow-chunky-indigo transition-transform active:translate-y-1"
         >
           {c.button}
-        </a>
+        </Link>
       </div>
     </section>
   );
@@ -338,9 +371,9 @@ export function AmbassadorBand() {
           <h2 className="font-display text-xl font-bold text-indigo">{c.title}</h2>
           <p className="text-muted">{c.body}</p>
         </div>
-        <a href="/ambassadors" className="inline-flex min-h-11 shrink-0 items-center font-bold text-coral-text underline underline-offset-4">
+        <Link href="/ambassadors" className="inline-flex min-h-11 shrink-0 items-center font-bold text-coral-text underline underline-offset-4">
           {c.button}
-        </a>
+        </Link>
       </div>
     </section>
   );
@@ -352,42 +385,59 @@ export function SiteFooter() {
   return (
     <footer data-footer-reveal className="border-t border-line/60 pb-[env(safe-area-inset-bottom)]">
       <div className={`${wrap} flex flex-col gap-6 py-10`}>
-        <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+        <div className="flex flex-col items-start justify-between gap-4 lg:flex-row lg:items-center">
           <Logo />
-          <nav aria-label={f.legalAria} className="flex flex-wrap items-center gap-x-6 gap-y-1">
-            <a href={LEGAL.terms} className={link}>
-              {f.links.terms}
-            </a>
-            <a href={LEGAL.privacy} className={link}>
-              {f.links.privacy}
-            </a>
-            <a href={LEGAL.guidelines} className={link}>
-              {f.links.guidelines}
-            </a>
-            <a href="/ambassadors" className={link}>
+          <nav aria-label={f.legalAria} className="flex flex-wrap items-center gap-x-5 gap-y-1">
+            <Link href="/about" className={link}>
+              {f.links.about}
+            </Link>
+            <Link href="/how-it-works" className={link}>
+              {f.links.how}
+            </Link>
+            <Link href="/safety" className={link}>
+              {f.links.safety}
+            </Link>
+            <Link href="/faq" className={link}>
+              {f.links.faq}
+            </Link>
+            <Link href="/universities" className={link}>
+              {f.links.universities}
+            </Link>
+            <Link href="/ambassadors" className={link}>
               {f.links.ambassadors}
+            </Link>
+            <Link href={LEGAL.privacy} className={link}>
+              {f.links.privacy}
+            </Link>
+            <Link href={LEGAL.terms} className={link}>
+              {f.links.terms}
+            </Link>
+            <Link href={LEGAL.guidelines} className={link}>
+              {f.links.guidelines}
+            </Link>
+            <Link href="/contact" className={link}>
+              {f.links.contact}
+            </Link>
+            <a href={SOCIALS.instagram} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>
+              <InstagramIcon className="size-4" />
+              {f.links.instagram}
             </a>
-            {SUPPORT_EMAIL && (
-              <a href={`mailto:${SUPPORT_EMAIL}`} className={link}>
-                {f.contact}
-              </a>
-            )}
-            {SOCIALS.instagram && (
-              <a href={SOCIALS.instagram} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>
-                <InstagramIcon className="size-4" />
-                {f.links.instagram}
-              </a>
-            )}
-            {SOCIALS.tiktok && (
-              <a href={SOCIALS.tiktok} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>
-                <TikTokIcon className="size-4" />
-                {f.links.tiktok}
-              </a>
-            )}
+            <a href={SOCIALS.tiktok} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>
+              <TikTokIcon className="size-4" />
+              {f.links.tiktok}
+            </a>
+            <a href={SOCIALS.snapchat} rel="noopener noreferrer" target="_blank" className={`${link} gap-1.5`}>
+              <SnapchatIcon className="size-4" />
+              {f.links.snapchat}
+            </a>
           </nav>
         </div>
         <p className="max-w-3xl text-xs leading-relaxed text-muted">
-          © {new Date().getFullYear()} Kupeed. {f.disclaimer}
+          © {new Date().getFullYear()} Kupeed. {f.disclaimer} Contact:{" "}
+          <a href={`mailto:${SUPPORT_EMAIL}`} className="font-semibold text-indigo underline underline-offset-2">
+            {SUPPORT_EMAIL}
+          </a>
+          .
         </p>
       </div>
     </footer>

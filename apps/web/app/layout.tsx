@@ -3,7 +3,7 @@ import { Fredoka, Plus_Jakarta_Sans } from "next/font/google";
 import { APP_NAME } from "@campus/shared/brand";
 import { landing } from "@campus/shared/landing-copy";
 import { CopyJson } from "@/components/waitlist-form";
-import { SITE_URL } from "@/lib/site";
+import { GOOGLE_SITE_VERIFICATION, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const fredoka = Fredoka({ variable: "--font-fredoka", subsets: ["latin"], weight: ["500", "600", "700"], display: "swap" });
@@ -14,16 +14,32 @@ export const metadata: Metadata = {
   title: landing.meta.title,
   description: landing.meta.description,
   applicationName: APP_NAME,
-  alternates: { canonical: "/" },
+  verification: {
+    // Fallback HTML verification tag for Google Search Console (prefer DNS TXT on kupeed.com.ng)
+    google: GOOGLE_SITE_VERIFICATION,
+  },
   openGraph: {
     type: "website",
     siteName: APP_NAME,
-    title: landing.meta.title,
+    title: landing.meta.ogTitle,
     description: landing.meta.description,
     url: "/",
     locale: "en_NG",
+    images: [
+      {
+        url: "/opengraph-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Kupeed — Campus dating for verified university students in Nigeria (18+)",
+      },
+    ],
   },
-  twitter: { card: "summary_large_image", title: landing.meta.title, description: landing.meta.description },
+  twitter: {
+    card: "summary_large_image",
+    title: landing.meta.ogTitle,
+    description: landing.meta.description,
+    images: ["/twitter-image.png"],
+  },
 };
 
 export const viewport: Viewport = {

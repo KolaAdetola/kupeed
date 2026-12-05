@@ -39,7 +39,7 @@ export const LEGAL_PATHS: Record<LegalDocument, string> = {
 /** Filled into the legal text wherever it says {{OPERATOR}} or {{SUPPORT_EMAIL}}. Set both before launch. */
 export const LEGAL_TOKENS = {
   OPERATOR: '[add the operating organisation’s name]',
-  SUPPORT_EMAIL: '[add the support email address]',
+  SUPPORT_EMAIL: 'support@kupeed.com.ng',
 } as const;
 
 export interface ConsentState {

@@ -68,6 +68,11 @@ export const TikTokIcon = ({ className = "size-5" }: P) => (
     <path d="M14 3v11.5a3.5 3.5 0 11-3.5-3.5M14 3c.3 2.6 2 4.3 4.5 4.5" />
   </svg>
 );
+export const SnapchatIcon = ({ className = "size-5" }: P) => (
+  <svg {...base} className={className}>
+    <path d="M12 3.5c2.6 0 4.5 1.9 4.5 4.7 0 .8-.1 1.6-.1 2.2.5.3 1.1.3 1.6.1.3.7-.4 1.3-1.2 1.6.3 1.4 1.3 2.5 2.7 3-.5.7-1.4 1.1-2.5 1.2-.3.7-.7 1.2-1.4 1.2-.8 0-1.9-.6-3.6-.6s-2.8.6-3.6.6c-.7 0-1.1-.5-1.4-1.2-1.1-.1-2-.5-2.5-1.2 1.4-.5 2.4-1.6 2.7-3-.8-.3-1.5-.9-1.2-1.6.5.2 1.1.2 1.6-.1 0-.6-.1-1.4-.1-2.2 0-2.8 1.9-4.7 4.5-4.7z" />
+  </svg>
+);
 export const MenuIcon = ({ className = "size-6" }: P) => (
   <svg {...base} className={className}>
     <path d="M4 7h16M4 12h16M4 17h16" />

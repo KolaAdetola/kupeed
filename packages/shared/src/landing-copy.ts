@@ -6,18 +6,19 @@ import { APP_NAME } from './brand';
  */
 export const landing = {
   meta: {
-    title: `${APP_NAME}: campus dating at Nile University, built on trust`,
+    title: `${APP_NAME}: Verified Campus Dating at Nile University (18+)`,
     description:
-      'Kupeed is a dating app for real students. A few thoughtful people a day, conversations that go somewhere, and safety built in from the start. Join the waitlist.',
-    ogTitle: 'No more awkward cafeteria stares.',
+      'Kupeed is a campus dating app for verified 18+ Nigerian university students, starting at Nile University. Paced matches, private handles, encrypted chats.',
+    ogTitle: 'Kupeed: campus dating for verified students (18+)',
   },
   nav: {
     logoLabel: `${APP_NAME} home`,
     links: [
-      { href: '#how-it-works', label: 'How it works' },
-      { href: '#why', label: 'Why Kupeed' },
-      { href: '#safety', label: 'Safety' },
-      { href: '#faq', label: 'FAQ' },
+      { href: '/how-it-works', label: 'How it works' },
+      { href: '/safety', label: 'Safety' },
+      { href: '/universities/nile-university', label: 'Nile University' },
+      { href: '/faq', label: 'FAQ' },
+      { href: '/about', label: 'About' },
     ],
     cta: 'Join the waitlist',
     ctaShort: 'Join',
@@ -25,9 +26,9 @@ export const landing = {
     ariaLabel: 'Main',
   },
   hero: {
-    pill: 'For verified students, 18+',
-    title: 'No more awkward cafeteria stares.',
-    body: `${APP_NAME} is a dating app for real students. A few thoughtful people a day, conversations that go somewhere, and safety built in from the start.`,
+    pill: 'For verified 18+ university students',
+    title: 'Kupeed: no more awkward cafeteria stares.',
+    body: `${APP_NAME} is a Nigerian campus dating app for verified 18+ university students, launching first at Nile University. A few thoughtful people each day, shared-interest matching, and safety built in.`,
     mock: {
       count: '3 new people to meet today',
       verified: 'Verified student',
@@ -78,22 +79,31 @@ export const landing = {
       offline: 'You look to be offline. Reconnect and try again: we’ve kept what you typed.',
     },
   },
-  trust: ['Verified students only', 'A few matches each morning', 'No endless swiping', '18+ only', 'Every report reviewed by a real person'],
+  trust: ['Verified students only', 'A few matches in your Today tab', 'No endless swiping', '18+ only', 'Every report reviewed by a real person'],
+  whatIs: {
+    eyebrow: 'What is Kupeed?',
+    title: 'A verified campus dating app for 18+ university students in Nigeria.',
+    paragraphs: [
+      'Kupeed is a campus dating and connection app built for verified university students aged 18 and above in Nigeria. We are launching first at Nile University of Nigeria in Abuja, with waitlist sign-ups open for upcoming Nigerian campuses.',
+      'Instead of endless swiping through strangers, Kupeed gives you paced suggestions in the Today tab based on shared interests, relationship intent, course, and Vibe answers. You can also share a personal @handle to connect privately with someone you already know—without any public directory or exposed student profiles.',
+      'Access is restricted to verified 18+ students on your campus (currently via single-use invite codes from campus representatives). Chat messages are encrypted at rest in our database and protected over HTTPS in transit, and our safety team reviews every user report.',
+    ],
+  },
   how: {
     eyebrow: 'How it works',
     title: 'Three steps from “who’s that?” to “hey”.',
     steps: [
       {
-        title: 'Verify you’re a student',
-        body: 'Sign in with your school email, or upload your student ID. A real person checks it, and your ID is deleted after review.',
+        title: 'Verify you’re a student (18+)',
+        body: 'Confirm you’re 18 or older and enter a single-use invite code from a campus representative at your school. Nobody enters discovery until verified.',
       },
       {
-        title: 'Meet a few people each morning',
-        body: 'Every day Kupeed picks a handful of students who share your interests and want the same thing you do.',
+        title: 'Meet a few people in your Today tab',
+        body: 'Every day Kupeed picks paced batches of students on your campus who share your interests, intent, and vibe—no endless swiping.',
       },
       {
         title: 'Match, then say hi',
-        body: 'It’s a match only when you both say yes. Campus conversation starters and games make the first message easy.',
+        body: 'It’s a match only when you both say yes. Or connect directly with a private @handle, then chat with starters and in-chat games.',
       },
     ],
   },
@@ -120,13 +130,13 @@ export const landing = {
     title: 'Serious about safety, so you can relax.',
     sub: 'Playful on the outside. Careful on the inside.',
     cards: [
-      { title: 'Every student verified', body: 'School email or student ID, checked by a person. ID images are deleted 7 days after review.' },
+      { title: 'Every student verified (18+)', body: 'Only verified students aged 18+ at your campus can join—currently verified through campus representative invite codes at Nile University.' },
       {
         title: 'Reports reviewed fast',
         body: 'A real moderator looks at every report, usually within 24 hours. The person you report never knows it was you.',
       },
-      { title: 'Hide from anyone', body: 'Exes, course reps, anyone. Hide your profile from specific people, or block in one tap.' },
-      { title: 'Safe first meets', body: 'Busy, well-lit campus spots, and a one-tap way to share your plans with a trusted friend.' },
+      { title: 'Hide from anyone', body: 'Exes, course reps, anyone. Hide your profile from specific people, or block and unmatch in one tap.' },
+      { title: 'Safe first meets', body: 'Busy, well-lit campus spots, and a one-tap private link to share your meetup plan and check-in with a trusted friend.' },
     ],
   },
   more: {
@@ -142,25 +152,36 @@ export const landing = {
     title: 'Good questions.',
     items: [
       {
-        q: 'Who can join?',
-        a: 'Current students at the schools where Kupeed is opening, who are 18 or older. Everyone is verified before they can see anyone. For now that happens with an invite code from a campus representative at your school.',
+        q: 'Is Kupeed only for students?',
+        a: 'Yes. Kupeed is strictly for current university students aged 18 or older at supported campuses. Every account must be verified before you can see anyone or appear in the Today tab.',
       },
       {
-        q: 'When does Kupeed launch?',
-        a: 'We’re opening school by school, starting with Nile University. Join the waitlist, choose your school, and we’ll email you the moment it opens there. Waitlist members get in first.',
+        q: 'How does verification work?',
+        a: 'During our Nile University pilot, verification uses single-use invite codes issued by campus representatives at your school. Invite codes confirm you belong to the campus community before your profile goes live.',
+      },
+      {
+        q: 'Which schools are supported?',
+        a: 'Kupeed is currently live in pilot at Nile University of Nigeria in Abuja. We are expanding school by school across Nigeria—students at other universities can join the waitlist or apply as a campus ambassador.',
+      },
+      {
+        q: 'Is Kupeed free?',
+        a: 'Yes, joining and using Kupeed is free. Core safety tools—blocking, hiding, reporting, verification, and chatting with your matches—will always remain free.',
+      },
+      {
+        q: 'Is Kupeed safe?',
+        a: 'Safety is built in from the start: 18+ age enforcement, campus-only verification, one-tap block, hide, and unmatch controls, human-reviewed reports, and safe campus meetup spot suggestions with shareable check-in links for a trusted friend.',
+      },
+      {
+        q: 'Are chats private?',
+        a: 'Yes. Chat messages are encrypted at rest in our database and protected over HTTPS in transit. They are not end-to-end encrypted—our servers unlock messages to deliver them to you and your match—and moderators cannot browse chats. Only recent messages frozen into a safety report can be reviewed.',
       },
       {
         q: 'Who does Kupeed match?',
         a: 'Kupeed currently matches women and men. When you set up your profile you choose whether you’re a woman or a man, and you’re shown to people of the other gender.',
       },
-      { q: 'Is it free?', a: 'Joining Kupeed is free. If that ever changes, we’ll tell you before it does.' },
       {
         q: 'Is it only for dating?',
-        a: 'No. When you set up your profile you choose what you’re looking for: a relationship, getting to know people, or friendship first. Kupeed also has games, a question of the day and campus events.',
-      },
-      {
-        q: 'What happens to my data?',
-        a: 'We collect only what we need. Your birth date and school email are never shown to other students, chats are encrypted, and moderators can’t browse them. On the waitlist we keep only your email, your year, your school and your 18+ confirmation until we email you at launch. The Privacy Policy has the details.',
+        a: 'No. When you set up your profile you choose what you’re looking for: a relationship, getting to know people, or friendship first. Kupeed also has private @handles, in-chat games, a daily campus question, and Kupeed Socials.',
       },
     ],
   },
@@ -218,10 +239,24 @@ export const landing = {
     back: 'Back to the home page',
   },
   footer: {
-    links: { terms: 'Terms', privacy: 'Privacy', guidelines: 'Community Guidelines', ambassadors: 'Campus ambassadors', instagram: 'Instagram', tiktok: 'TikTok' },
-    disclaimer: `${APP_NAME} is an independent app made for students and is not run or endorsed by Nile University or any other university.`,
+    links: {
+      about: 'About',
+      how: 'How it works',
+      safety: 'Safety',
+      faq: 'FAQ',
+      universities: 'Universities',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      guidelines: 'Community Guidelines',
+      contact: 'Contact',
+      ambassadors: 'Campus ambassadors',
+      instagram: 'Instagram',
+      tiktok: 'TikTok',
+      snapchat: 'Snapchat',
+    },
+    disclaimer: `${APP_NAME} is an independent app made for verified university students aged 18+ and is not run or endorsed by Nile University or any other university.`,
     contact: 'Contact us',
-    legalAria: 'Legal and social',
+    legalAria: 'Site, legal and social links',
   },
   confirm: {
     title: 'Confirming your spot…',

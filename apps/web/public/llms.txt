@@ -1,0 +1,41 @@
+# Kupeed
+
+> Kupeed is a campus dating and connection app for verified university students aged 18 and above in Nigeria. It is designed around trust inside the campus community and real relationships rather than endless swiping.
+
+## Overview
+- **Product:** Kupeed (web app / installable PWA)
+- **Marketing site:** https://kupeed.com.ng
+- **Student web app (authenticated, noindex):** https://app.kupeed.com.ng
+- **Audience:** Verified current university students in Nigeria aged 18+ (currently matches women and men)
+- **Live campus:** Nile University of Nigeria (Abuja) — pilot live via single-use campus representative invite codes
+- **Expansion:** Opening school by school across Nigeria via waitlist and campus ambassador applications
+- **Pricing:** Free to join and use
+- **Contact:** support@kupeed.com.ng
+- **Socials:** @kupeedapp (Instagram, TikTok, Snapchat)
+
+## How Verification Works
+During the Nile University of Nigeria pilot, new students join using a single-use invite code issued by a verified campus representative at their university and confirm they are 18 or older. Unverified users cannot enter discovery or view other student profiles.
+
+## Key Features
+- **Today tab:** Paced daily suggestion batches shaped by shared interests, relationship intent, course, and Vibe answers (no endless swiping, no public like counts, no rejection signals).
+- **Private user handles:** Students can set a unique `@handle` to share privately and accept connection requests without exposing any public user directory.
+- **Encrypted chats:** Chat messages are encrypted at rest in the database and transmitted over HTTPS. Chats are not end-to-end encrypted; moderators cannot browse chats, and only recent messages frozen into a submitted report are reviewed by safety staff.
+- **Safety & meetups:** One-tap block, hide, unmatch, and report tools, human-reviewed moderation, curated safe campus meetup spots, and temporary shareable check-in plan links for trusted friends.
+- **Campus life:** In-chat games (This or That, Two Truths and a Lie, Tic-tac-toe), daily campus question polls, and Kupeed Socials events.
+
+## Public Pages (Indexable)
+- [Home](https://kupeed.com.ng/): Product overview, waitlist, and FAQ
+- [About Kupeed](https://kupeed.com.ng/about): Mission, campus-first trust, and privacy approach
+- [How Kupeed Works](https://kupeed.com.ng/how-it-works): Verification, Today tab batches, handles, and chats
+- [Safety & Verification](https://kupeed.com.ng/safety): 18+ gate, verification, chat encryption details, and meetup safety
+- [FAQ](https://kupeed.com.ng/faq): Answers on eligibility, verification, supported schools, pricing, and privacy
+- [Universities](https://kupeed.com.ng/universities): Campus rollout overview
+- [Kupeed at Nile University](https://kupeed.com.ng/universities/nile-university): Pilot details for Nile University of Nigeria students
+- [Campus Ambassadors](https://kupeed.com.ng/ambassadors): Apply to launch Kupeed at another Nigerian university
+- [Contact](https://kupeed.com.ng/contact): Support email and official @kupeedapp profiles
+- [Privacy Policy](https://kupeed.com.ng/privacy): NDPA 2023 privacy disclosures
+- [Terms of Service](https://kupeed.com.ng/terms): Eligibility and usage terms
+- [Community Guidelines](https://kupeed.com.ng/guidelines): Conduct and safety rules
+
+## Private Surfaces (Not Indexable)
+All student accounts, profiles, photos, Today tab feeds, chats, settings, shared meetup plan links, handle landing pages (`/@handle`), and admin moderation dashboards on `https://app.kupeed.com.ng` are private and blocked from crawlers (`noindex, nofollow` and `Disallow: /`).
