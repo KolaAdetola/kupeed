@@ -2049,7 +2049,7 @@ export const adminCopy = {
       messageHint: 'Leave a blank line between paragraphs. You can use {school} and {year}: each person sees their own. Plain text only.',
       buttonLabel: 'Button text (optional)',
       buttonUrl: 'Button link (optional)',
-      buttonUrlHint: 'Must start with https://',
+      buttonUrlHint: 'Must start with https:// or mailto:',
       audience: 'Who gets it',
       sourceLabel: 'Audience source',
       sources: {

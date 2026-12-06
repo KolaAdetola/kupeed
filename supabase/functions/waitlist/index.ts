@@ -239,7 +239,7 @@ function campaignContent(
   return { text, html };
 }
 
-const HTTPS_URL = /^https:\/\/[^\s<>"]{3,250}$/;
+const BUTTON_URL = /^(https:\/\/[^\s<>"]{3,250}|mailto:[^@\s<>"]+@[^@\s<>"]+\.[^@\s<>"]{2,200})$/;
 
 /** The signed-in admin who called, or null. Verifies the JWT and checks public.staff for an active admin. */
 async function adminFrom(req: Request): Promise<{ id: string; email: string | null } | null> {
@@ -391,8 +391,8 @@ Deno.serve(async (req) => {
       if (subject.length < 3 || subject.length > 120 || text.length < 10 || text.length > 5000) {
         return json({ ok: false, error: "invalid_input", detail: "Subject (3-120 chars) and message (10-5000 chars) required." }, 400);
       }
-      if ((label === "") !== (link === "") || (link !== "" && (!HTTPS_URL.test(link) || label.length > 40))) {
-        return json({ ok: false, error: "invalid_input", detail: "Button needs both label and an https:// URL." }, 400);
+      if ((label === "") !== (link === "") || (link !== "" && (link.length > 250 || !BUTTON_URL.test(link) || label.length > 40))) {
+        return json({ ok: false, error: "invalid_input", detail: "Button needs both a label and an https:// or mailto: link." }, 400);
       }
       const content = campaignContent(fill(text, "Nile", "300L"), link ? { label, url: link } : null, `${SITE_URL}/unsubscribe`, fill(subject, "Nile", "300L"), source);
       const result = await sendMailDetailed(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test", CAMPAIGN_REPLY_TO);
