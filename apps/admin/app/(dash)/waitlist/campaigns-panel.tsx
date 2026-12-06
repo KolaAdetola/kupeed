@@ -84,8 +84,9 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
     try {
       await adminSendCampaignTest(getSupabase(), draft, source);
       setNote({ ok: true, text: c.testDone });
-    } catch {
-      setNote({ ok: false, text: c.testFailed });
+    } catch (e) {
+      const detail = e instanceof Error && e.message && e.message !== "failed" ? e.message : "";
+      setNote({ ok: false, text: detail ? `${c.testFailed} (${detail})` : c.testFailed });
     } finally {
       setBusy(null);
     }

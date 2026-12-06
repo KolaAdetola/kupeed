@@ -183,7 +183,18 @@ export async function adminSendCampaignTest(sb: Client, d: CampaignDraft, source
       source: source === 'app' ? 'app' : 'waitlist',
     },
   });
-  if (error || !data?.ok) throw new Error('failed');
+  if (error) {
+    let detail = error.message;
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.detail) detail = String(body.detail);
+      else if (body?.error) detail = String(body.error);
+    } catch {
+      // response may not be JSON
+    }
+    throw new Error(detail || 'failed');
+  }
+  if (!data?.ok) throw new Error(data?.detail ? String(data.detail) : 'failed');
 }
 
 export interface CampaignBatchResult {

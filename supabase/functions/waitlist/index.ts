@@ -148,16 +148,18 @@ function welcomeContent(school: string | null, schoolStatus: string | null, unsu
   return { text, html };
 }
 
-async function sendMail(
+type MailResult = { ok: true } | { ok: false; detail: string };
+
+async function sendMailDetailed(
   to: string,
   subject: string,
   content: { text: string; html: string },
   unsubscribeToken: string,
   replyTo?: string,
-): Promise<boolean> {
+): Promise<MailResult> {
   if (!RESEND_API_KEY) {
     console.error("waitlist: RESEND_API_KEY is not set, so no email was sent");
-    return false;
+    return { ok: false, detail: "RESEND_API_KEY secret is not set on the waitlist Edge Function." };
   }
   const oneClick = `${SUPABASE_URL}/functions/v1/waitlist?action=unsubscribe&token=${unsubscribeToken}`;
   try {
@@ -174,12 +176,28 @@ async function sendMail(
         headers: { "List-Unsubscribe": `<${oneClick}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       }),
     });
-    if (!res.ok) console.error("waitlist: Resend refused the email", res.status, (await res.text()).slice(0, 200));
-    return res.ok;
+    if (!res.ok) {
+      const msg = (await res.text()).slice(0, 200);
+      console.error("waitlist: Resend refused the email", res.status, msg);
+      return { ok: false, detail: `Resend ${res.status}: ${msg}` };
+    }
+    return { ok: true };
   } catch (e) {
-    console.error("waitlist: sending failed", (e as Error).message);
-    return false;
+    const msg = (e as Error).message;
+    console.error("waitlist: sending failed", msg);
+    return { ok: false, detail: msg };
   }
+}
+
+async function sendMail(
+  to: string,
+  subject: string,
+  content: { text: string; html: string },
+  unsubscribeToken: string,
+  replyTo?: string,
+): Promise<boolean> {
+  const result = await sendMailDetailed(to, subject, content, unsubscribeToken, replyTo);
+  return result.ok;
 }
 
 function sendConfirmation(to: string, confirmToken: string, unsubscribeToken: string): Promise<boolean> {
@@ -223,18 +241,20 @@ function campaignContent(
 
 const HTTPS_URL = /^https:\/\/[^\s<>"]{3,250}$/;
 
-/** The signed-in admin who called, or null. The database says whether they are an admin (admin_waitlist_unsent raises for anyone else). */
+/** The signed-in admin who called, or null. Verifies the JWT and checks public.staff for an active admin. */
 async function adminFrom(req: Request): Promise<{ id: string; email: string | null } | null> {
   const auth = req.headers.get("authorization") ?? "";
-  if (!auth.toLowerCase().startsWith("bearer ") || !SUPABASE_ANON_KEY) return null;
-  const asUser = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: auth } },
-  });
-  const { data: who } = await asUser.auth.getUser();
-  if (!who?.user) return null;
-  const check = await asUser.rpc("admin_waitlist_unsent");
-  if (check.error) return null;
+  if (!auth.toLowerCase().startsWith("bearer ")) return null;
+  const token = auth.replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  const { data: who, error: authErr } = await db.auth.getUser(token);
+  if (authErr || !who?.user) return null;
+  const { data: staff } = await db
+    .from("staff")
+    .select("role, is_active")
+    .eq("user_id", who.user.id)
+    .maybeSingle();
+  if (!staff || !staff.is_active || staff.role !== "admin") return null;
   return { id: who.user.id, email: who.user.email ?? null };
 }
 
@@ -362,17 +382,21 @@ Deno.serve(async (req) => {
     // A draft campaign sent to the admin's own address, with sample values, so they can see it before it goes to anyone.
     if (action === "campaign_test") {
       const admin = await adminFrom(req);
-      if (!admin || !admin.email) return json({ ok: false, error: "forbidden" }, 403);
+      if (!admin || !admin.email) return json({ ok: false, error: "forbidden", detail: "Admin sign-in required." }, 403);
       const subject = typeof body.subject === "string" ? body.subject.trim() : "";
       const text = typeof body.body === "string" ? body.body.trim() : "";
       const label = typeof body.buttonLabel === "string" ? body.buttonLabel.trim() : "";
       const link = typeof body.buttonUrl === "string" ? body.buttonUrl.trim() : "";
       const source = body.source === "app" ? "app" : "waitlist";
-      if (subject.length < 3 || subject.length > 120 || text.length < 10 || text.length > 5000) return json({ ok: false, error: "invalid_input" }, 400);
-      if ((label === "") !== (link === "") || (link !== "" && (!HTTPS_URL.test(link) || label.length > 40))) return json({ ok: false, error: "invalid_input" }, 400);
+      if (subject.length < 3 || subject.length > 120 || text.length < 10 || text.length > 5000) {
+        return json({ ok: false, error: "invalid_input", detail: "Subject (3-120 chars) and message (10-5000 chars) required." }, 400);
+      }
+      if ((label === "") !== (link === "") || (link !== "" && (!HTTPS_URL.test(link) || label.length > 40))) {
+        return json({ ok: false, error: "invalid_input", detail: "Button needs both label and an https:// URL." }, 400);
+      }
       const content = campaignContent(fill(text, "Nile", "300L"), link ? { label, url: link } : null, `${SITE_URL}/unsubscribe`, fill(subject, "Nile", "300L"), source);
-      const ok = await sendMail(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test", CAMPAIGN_REPLY_TO);
-      return ok ? json({ ok: true }) : json({ ok: false, error: "unavailable" }, 502);
+      const result = await sendMailDetailed(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test", CAMPAIGN_REPLY_TO);
+      return result.ok ? json({ ok: true }) : json({ ok: false, error: "unavailable", detail: result.detail }, 502);
     }
 
     // The next 40 people of a campaign. The page calls this until nothing is left.
