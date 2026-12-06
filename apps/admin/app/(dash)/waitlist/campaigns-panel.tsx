@@ -10,6 +10,8 @@ import {
   adminSendCampaignTest,
   adminWaitlistAudienceCount,
   type CampaignAudience,
+  type CampaignAudienceCount,
+  type CampaignAudienceSource,
   type CampaignSummary,
   type WaitlistStats,
 } from "@campus/shared";
@@ -21,18 +23,20 @@ import { Checkbox, Message } from "../settings/section-ui";
 
 const c = adminCopy.waitlist.campaigns;
 const YEARS = ["100L", "200L", "300L", "400L", "500L", "PG"];
+const SOURCES: CampaignAudienceSource[] = ["waitlist", "app", "all"];
 
 type Note = { ok: boolean; text: string } | null;
 
-/** Write a customised email, pick who it is for (school, year), test it on yourself, then send it in batches. Admins only. */
+/** Write a customised email, pick who it is for (source, school, year), test it on yourself, then send it in batches. Admins only. */
 export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [label, setLabel] = useState("");
   const [url, setUrl] = useState("");
+  const [source, setSource] = useState<CampaignAudienceSource>("waitlist");
   const [campusId, setCampusId] = useState("");
   const [years, setYears] = useState<string[]>([]);
-  const [count, setCount] = useState<number | null>(null);
+  const [count, setCount] = useState<CampaignAudienceCount | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<"test" | "send" | null>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -40,6 +44,7 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
   const [list, setList] = useState<CampaignSummary[]>([]);
 
   const audience: CampaignAudience = {
+    source,
     ...(campusId ? { campus_id: campusId } : {}),
     ...(years.length > 0 ? { year_levels: years } : {}),
   };
@@ -77,7 +82,7 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
     setBusy("test");
     setNote(null);
     try {
-      await adminSendCampaignTest(getSupabase(), draft);
+      await adminSendCampaignTest(getSupabase(), draft, source);
       setNote({ ok: true, text: c.testDone });
     } catch {
       setNote({ ok: false, text: c.testFailed });
@@ -110,7 +115,7 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
     let id: string | null = null;
     try {
       id = await adminCreateCampaign(getSupabase(), draft, audience);
-      await run(id, count ?? 0);
+      await run(id, count?.total ?? 0);
       setSubject("");
       setBody("");
       setLabel("");
@@ -144,8 +149,26 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
     }
   }
 
-  const schools = (stats.by_school ?? []).filter((s) => s.confirmed > 0);
-  const n = count ?? 0;
+  const schools = (stats.by_school ?? []).filter((s) => {
+    if (source === "waitlist") return s.confirmed > 0;
+    if (source === "app") return (s.app_users ?? 0) > 0;
+    return s.confirmed > 0 || (s.app_users ?? 0) > 0;
+  });
+  const n = count?.total ?? 0;
+
+  function changeSource(next: CampaignAudienceSource) {
+    setSource(next);
+    const stillValid =
+      campusId !== "" &&
+      (stats.by_school ?? []).some((s) => {
+        if (s.campus_id !== campusId) return false;
+        if (next === "waitlist") return s.confirmed > 0;
+        if (next === "app") return (s.app_users ?? 0) > 0;
+        return s.confirmed > 0 || (s.app_users ?? 0) > 0;
+      });
+    if (!stillValid) setCampusId("");
+    touch();
+  }
 
   return (
     <Card>
@@ -177,11 +200,25 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
 
         <fieldset className="flex flex-col gap-3 rounded-2xl bg-sunk p-4">
           <legend className="px-1 text-sm font-bold">{c.audience}</legend>
+          <div role="radiogroup" aria-label={c.sourceLabel} className="flex flex-wrap gap-x-5 gap-y-2">
+            {SOURCES.map((s) => (
+              <label key={s} className="flex items-center gap-2 text-sm font-semibold">
+                <input
+                  type="radio"
+                  name="cp-source"
+                  className="size-4"
+                  checked={source === s}
+                  onChange={() => changeSource(s)}
+                />
+                {c.sources[s]}
+              </label>
+            ))}
+          </div>
           <Select aria-label={c.audience} value={campusId} onChange={(e) => { setCampusId(e.target.value); touch(); }}>
             <option value="">{c.everyone}</option>
             {schools.map((s) => (
               <option key={s.campus_id} value={s.campus_id}>
-                {s.school} ({s.confirmed})
+                {s.school} ({c.schoolCounts(s.confirmed, s.app_users ?? 0, source)})
               </option>
             ))}
           </Select>
@@ -201,7 +238,13 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
           </div>
           <p className="text-xs text-muted">{c.years}</p>
           <p className="text-sm font-semibold" aria-live="polite">
-            {count === null ? "" : count === 0 ? c.countNone : c.count(count)}
+            {count === null
+              ? ""
+              : count.total === 0
+                ? c.countNone
+                : source === "all"
+                  ? c.countBreakdown(count.total, count.app_users, count.waitlist_only)
+                  : c.count(count.total)}
           </p>
         </fieldset>
 
@@ -237,6 +280,7 @@ export function CampaignsPanel({ stats }: { stats: WaitlistStats }) {
                   <span className="font-semibold">{item.subject}</span>
                   <span className="text-muted">
                     {new Date(item.created_at).toLocaleDateString("en-NG", { day: "numeric", month: "short", year: "numeric" })} · {c.by(item.created_by_name)} ·{" "}
+                    {c.sources[item.audience?.source ?? "waitlist"]} ·{" "}
                     {c.sentLine(item.sent, item.recipients_total)}
                     {item.queued > 0 && ` · ${c.queued(item.queued)}`}
                     {item.failed > 0 && ` · ${c.failedCount(item.failed)}`}

@@ -2042,8 +2042,8 @@ export const adminCopy = {
       failed: 'We couldn’t load the list. Please try again.',
     },
     campaigns: {
-      title: 'Send an email to the waitlist',
-      body: 'For launches, openings and updates. Only people who confirmed and haven’t unsubscribed get it, and every email has an unsubscribe link.',
+      title: 'Send an email campaign',
+      body: 'For launches, openings and updates. Only confirmed, active and opted-in recipients get it, deduplicated by email, with an unsubscribe link on every email.',
       subject: 'Subject',
       message: 'Message',
       messageHint: 'Leave a blank line between paragraphs. You can use {school} and {year}: each person sees their own. Plain text only.',
@@ -2051,9 +2051,26 @@ export const adminCopy = {
       buttonUrl: 'Button link (optional)',
       buttonUrlHint: 'Must start with https://',
       audience: 'Who gets it',
-      everyone: 'Everyone confirmed',
+      sourceLabel: 'Audience source',
+      sources: {
+        waitlist: 'Waitlist only',
+        app: 'App users only',
+        all: 'Everyone (waitlist + app users)',
+      },
+      everyone: 'All schools',
+      schoolCounts: (confirmed: number, appUsers: number, source: 'waitlist' | 'app' | 'all') => {
+        if (source === 'app') return `${appUsers.toLocaleString('en-NG')} app`;
+        if (source === 'waitlist') return `${confirmed.toLocaleString('en-NG')} waitlist`;
+        return `${appUsers.toLocaleString('en-NG')} app · ${confirmed.toLocaleString('en-NG')} waitlist`;
+      },
       years: 'Year levels (none ticked means all)',
       count: (n: number) => (n === 1 ? '1 person will get this.' : `${n.toLocaleString('en-NG')} people will get this.`),
+      countBreakdown: (total: number, appUsers: number, waitlistOnly: number) => {
+        const head = total === 1 ? '1 person' : `${total.toLocaleString('en-NG')} people`;
+        const appLabel = appUsers === 1 ? '1 app user' : `${appUsers.toLocaleString('en-NG')} app users`;
+        const wlLabel = `${waitlistOnly.toLocaleString('en-NG')} waitlist only`;
+        return `${head}: ${appLabel}, ${wlLabel}`;
+      },
       countNone: 'Nobody matches yet.',
       test: 'Send me a test',
       testing: 'Sending…',
@@ -2074,7 +2091,7 @@ export const adminCopy = {
       sentLine: (sent: number, total: number) => `${sent} of ${total} sent`,
       queued: (n: number) => `${n} still waiting`,
       failedCount: (n: number) => `${n} failed`,
-      skipped: (n: number) => `${n} unsubscribed before it reached them`,
+      skipped: (n: number) => `${n} skipped (unsubscribed or ineligible)`,
       continue: 'Continue sending',
       retry: 'Retry the failed ones',
       by: (name: string) => `by ${name}`,

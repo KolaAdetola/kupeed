@@ -14,8 +14,8 @@ export interface WaitlistStats {
   per_day: { day: string; signups: number }[];
   /** False while confirmation emails are paused (sign-ups are saved as pending). */
   emails_enabled?: boolean;
-  /** Every campus, with how many chose it. */
-  by_school?: { campus_id: string; school: string; status: string; confirmed: number; total: number }[];
+  /** Every campus, with how many chose it (and eligible app users). */
+  by_school?: { campus_id: string; school: string; status: string; confirmed: number; total: number; app_users?: number }[];
   /** Schools typed into "Other", counted together. */
   other_schools?: { school: string; total: number }[];
 }
@@ -96,13 +96,23 @@ export async function adminWaitlistList(sb: Client, f: WaitlistFilters, offset =
   return { total: data?.total ?? 0, rows: data?.rows ?? [] };
 }
 
-// ---- Customised emails to the waitlist (needs migration 20261126000002_waitlist_campaigns.sql) ----
+// ---- Customised emails to waitlist & registered app users (needs migration 20261212000000_campaigns_app_users.sql) ----
+
+export type CampaignAudienceSource = 'waitlist' | 'app' | 'all';
 
 export interface CampaignAudience {
+  /** Which pool(s) to include: waitlist only, app users only, or both (deduplicated). */
+  source?: CampaignAudienceSource;
   /** One school (a campus id), or leave out for everyone. */
   campus_id?: string;
   /** Year levels, or leave out / empty for all. */
   year_levels?: string[];
+}
+
+export interface CampaignAudienceCount {
+  total: number;
+  app_users: number;
+  waitlist_only: number;
 }
 
 export interface CampaignDraft {
@@ -119,16 +129,25 @@ export interface CampaignSummary {
   created_by_name: string;
   recipients_total: number;
   audience: CampaignAudience;
+  app_users_count?: number;
+  waitlist_only_count?: number;
   sent: number;
   queued: number;
   failed: number;
   skipped: number;
 }
 
-export const adminWaitlistAudienceCount = async (sb: Client, audience: CampaignAudience) => {
+export const adminWaitlistAudienceCount = async (sb: Client, audience: CampaignAudience): Promise<CampaignAudienceCount> => {
   const { data, error } = await sb.rpc('admin_waitlist_audience_count', { p_audience: audience });
   if (error) throw new RpcError(error.message, error.code, error.hint ?? undefined);
-  return Number(data ?? 0);
+  if (typeof data === 'number') {
+    return { total: data, app_users: 0, waitlist_only: data };
+  }
+  return {
+    total: Number(data?.total ?? 0),
+    app_users: Number(data?.app_users ?? 0),
+    waitlist_only: Number(data?.waitlist_only ?? 0),
+  };
 };
 
 /** Takes a snapshot of who the email is for and returns the campaign id. Nothing is sent yet. */
@@ -153,9 +172,16 @@ export async function adminRetryCampaign(sb: Client, id: string): Promise<number
 }
 
 /** Sends the draft to the signed-in admin's own address with sample values. */
-export async function adminSendCampaignTest(sb: Client, d: CampaignDraft): Promise<void> {
+export async function adminSendCampaignTest(sb: Client, d: CampaignDraft, source: CampaignAudienceSource = 'waitlist'): Promise<void> {
   const { data, error } = await sb.functions.invoke('waitlist', {
-    body: { action: 'campaign_test', subject: d.subject, body: d.body, buttonLabel: d.buttonLabel, buttonUrl: d.buttonUrl },
+    body: {
+      action: 'campaign_test',
+      subject: d.subject,
+      body: d.body,
+      buttonLabel: d.buttonLabel,
+      buttonUrl: d.buttonUrl,
+      source: source === 'app' ? 'app' : 'waitlist',
+    },
   });
   if (error || !data?.ok) throw new Error('failed');
 }

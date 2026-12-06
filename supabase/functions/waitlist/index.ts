@@ -29,6 +29,7 @@ const TURNSTILE_SECRET = Deno.env.get("TURNSTILE_SECRET") ?? "";
 const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY") ?? "";
 // Until you verify your own domain with Resend, "onboarding@resend.dev" only delivers to your own Resend account email.
 const FROM = Deno.env.get("WAITLIST_FROM") ?? "Kupeed <onboarding@resend.dev>";
+const CAMPAIGN_REPLY_TO = Deno.env.get("CAMPAIGN_REPLY_TO") ?? "support@kupeed.com.ng";
 // Where the landing page lives: the confirm and unsubscribe pages are at {SITE_URL}/confirm and {SITE_URL}/unsubscribe.
 const SITE_URL = (Deno.env.get("SITE_URL") ?? "http://localhost:3002").replace(/\/$/, "");
 // Where the student app lives (optional). The welcome email links to it; leave it unset to leave the link out.
@@ -147,7 +148,13 @@ function welcomeContent(school: string | null, schoolStatus: string | null, unsu
   return { text, html };
 }
 
-async function sendMail(to: string, subject: string, content: { text: string; html: string }, unsubscribeToken: string): Promise<boolean> {
+async function sendMail(
+  to: string,
+  subject: string,
+  content: { text: string; html: string },
+  unsubscribeToken: string,
+  replyTo?: string,
+): Promise<boolean> {
   if (!RESEND_API_KEY) {
     console.error("waitlist: RESEND_API_KEY is not set, so no email was sent");
     return false;
@@ -160,6 +167,7 @@ async function sendMail(to: string, subject: string, content: { text: string; ht
       body: JSON.stringify({
         from: FROM,
         to: [to],
+        ...(replyTo ? { reply_to: replyTo } : {}),
         subject,
         text: content.text,
         html: content.html,
@@ -190,15 +198,25 @@ function fill(template: string, school: string | null, year: string | null): str
   return template.replaceAll("{school}", school ?? "your school").replaceAll("{year}", year ?? "");
 }
 
-function campaignContent(body: string, button: { label: string; url: string } | null, unsubscribeUrl: string, title: string) {
+function campaignContent(
+  body: string,
+  button: { label: string; url: string } | null,
+  unsubscribeUrl: string,
+  title: string,
+  source: "waitlist" | "app" = "waitlist",
+) {
   const paragraphs = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const footnote =
+    source === "app"
+      ? "You’re getting this email because you have a Kupeed account."
+      : "You’re getting this because you joined the Kupeed waitlist.";
   const text = [title, "", ...paragraphs.flatMap((p) => [p, ""]), ...(button ? [`${button.label}: ${button.url}`, ""] : []), `Unsubscribe: ${unsubscribeUrl}`].join("\n");
   const html = layout(
     title,
     paragraphs.map((p) => escapeHtml(p).replace(/\n/g, "<br>")),
     button ? { label: button.label, url: escapeHtml(button.url) } : null,
     unsubscribeUrl,
-    "You’re getting this because you joined the Kupeed waitlist.",
+    footnote,
   );
   return { text, html };
 }
@@ -349,10 +367,11 @@ Deno.serve(async (req) => {
       const text = typeof body.body === "string" ? body.body.trim() : "";
       const label = typeof body.buttonLabel === "string" ? body.buttonLabel.trim() : "";
       const link = typeof body.buttonUrl === "string" ? body.buttonUrl.trim() : "";
+      const source = body.source === "app" ? "app" : "waitlist";
       if (subject.length < 3 || subject.length > 120 || text.length < 10 || text.length > 5000) return json({ ok: false, error: "invalid_input" }, 400);
       if ((label === "") !== (link === "") || (link !== "" && (!HTTPS_URL.test(link) || label.length > 40))) return json({ ok: false, error: "invalid_input" }, 400);
-      const content = campaignContent(fill(text, "Nile", "300L"), link ? { label, url: link } : null, `${SITE_URL}/unsubscribe`, fill(subject, "Nile", "300L"));
-      const ok = await sendMail(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test");
+      const content = campaignContent(fill(text, "Nile", "300L"), link ? { label, url: link } : null, `${SITE_URL}/unsubscribe`, fill(subject, "Nile", "300L"), source);
+      const ok = await sendMail(admin.email, `[Test] ${fill(subject, "Nile", "300L")}`, content, "test", CAMPAIGN_REPLY_TO);
       return ok ? json({ ok: true }) : json({ ok: false, error: "unavailable" }, 502);
     }
 
@@ -367,11 +386,17 @@ Deno.serve(async (req) => {
       const button = data?.button_label && data?.button_url ? { label: data.button_label as string, url: data.button_url as string } : null;
       let sent = 0;
       const failedEmails: string[] = [];
-      for (const r of (data?.rows ?? []) as { email: string; unsubscribe_token: string; year: string; school: string | null }[]) {
+      for (const r of (data?.rows ?? []) as { email: string; unsubscribe_token: string; year: string; school: string | null; source?: "waitlist" | "app" }[]) {
         const unsubscribeUrl = `${SITE_URL}/unsubscribe?token=${r.unsubscribe_token}`;
         const title = fill(data.subject as string, r.school, r.year);
-        const content = campaignContent(fill(data.body as string, r.school, r.year), button, unsubscribeUrl, title);
-        if (await sendMail(r.email, title, content, r.unsubscribe_token)) sent++;
+        const content = campaignContent(
+          fill(data.body as string, r.school, r.year),
+          button,
+          unsubscribeUrl,
+          title,
+          r.source === "app" ? "app" : "waitlist",
+        );
+        if (await sendMail(r.email, title, content, r.unsubscribe_token, CAMPAIGN_REPLY_TO)) sent++;
         else failedEmails.push(r.email);
         await new Promise((resolve) => setTimeout(resolve, 600)); // stay under Resend's 2-a-second limit
       }
