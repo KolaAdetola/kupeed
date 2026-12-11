@@ -7,7 +7,8 @@
     "reset": "node reset.mjs",
     "audit": "node audit.mjs",
     "rules": "node rules.mjs",
-    "test": "node reset.mjs && node audit.mjs && node rules.mjs"
+    "delete": "node delete.mjs",
+    "test": "node reset.mjs && node audit.mjs && node rules.mjs && node delete.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.3.16"
