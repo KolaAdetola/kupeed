@@ -6,6 +6,15 @@ import { APP_NAME } from './brand';
 export { APP_NAME };
 
 export const copy = {
+  /** Installed-app name card (manifest.webmanifest) and the page shown when there is no connection. */
+  app: {
+    description: 'Verified students. Real connections.',
+  },
+  offlinePage: {
+    title: 'Offline',
+    heading: 'No connection right now',
+    body: 'Your data took a lecture break. We’ll pick up where you left off once you’re back online.',
+  },
   welcome: {
     headline: 'No more awkward cafeteria stares.',
     body: 'Only verified students. A few thoughtful matches a day. Real conversations that turn into real plans.',

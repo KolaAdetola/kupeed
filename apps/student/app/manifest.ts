@@ -1,11 +1,11 @@
 import type { MetadataRoute } from "next";
-import { APP_NAME } from "@campus/shared";
+import { APP_NAME, copy } from "@campus/shared";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: APP_NAME,
     short_name: APP_NAME,
-    description: "Verified students. Real connections.",
+    description: copy.app.description,
     start_url: "/today",
     scope: "/",
     display: "standalone",

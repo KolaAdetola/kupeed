@@ -13,9 +13,9 @@ type Variant = "primary" | "secondary" | "trust" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
   // Coral carries Ink text (white on coral fails contrast).
-  primary: "bg-coral text-ink-fixed shadow-chunky-coral active:translate-y-1 active:shadow-[0_1px_0_#c2402d]",
+  primary: "bg-coral text-ink-fixed shadow-chunky-coral active:translate-y-1 active:shadow-[0_1px_0_var(--color-coral-deep)]",
   secondary:
-    "bg-card text-indigo shadow-[inset_0_0_0_2.5px_#2d2a6e,0_5px_0_#2d2a6e] active:translate-y-1 dark:text-ink dark:shadow-[inset_0_0_0_2.5px_#a9a6d6,0_5px_0_#0e0c2a]",
+    "bg-card text-indigo shadow-[inset_0_0_0_2.5px_var(--color-indigo),0_5px_0_var(--color-indigo)] active:translate-y-1 dark:text-ink dark:shadow-[inset_0_0_0_2.5px_#a9a6d6,0_5px_0_#0e0c2a]",
   trust: "bg-indigo text-cream shadow-chunky-indigo active:translate-y-1",
   ghost: "bg-transparent text-indigo underline underline-offset-4 dark:text-ink",
 };
