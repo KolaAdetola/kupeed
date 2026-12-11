@@ -1,0 +1,15 @@
+{
+  "name": "kupeed-db-tests",
+  "private": true,
+  "type": "module",
+  "description": "Local-only database checks in PGlite. Never connects to a Supabase project.",
+  "scripts": {
+    "reset": "node reset.mjs",
+    "audit": "node audit.mjs",
+    "rules": "node rules.mjs",
+    "test": "node reset.mjs && node audit.mjs && node rules.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.3.16"
+  }
+}

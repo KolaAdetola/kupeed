@@ -177,13 +177,14 @@ async function sendMailDetailed(
       }),
     });
     if (!res.ok) {
-      const msg = (await res.text()).slice(0, 200);
+      // Resend's error text can quote an email address ("you can only send testing emails to …"): keep it out of logs.
+      const msg = (await res.text()).replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, "[email]").slice(0, 200);
       console.error("waitlist: Resend refused the email", res.status, msg);
       return { ok: false, detail: `Resend ${res.status}: ${msg}` };
     }
     return { ok: true };
   } catch (e) {
-    const msg = (e as Error).message;
+    const msg = (e as Error).message.replace(/[^\s@"'<>]+@[^\s@"'<>]+/g, "[email]");
     console.error("waitlist: sending failed", msg);
     return { ok: false, detail: msg };
   }
