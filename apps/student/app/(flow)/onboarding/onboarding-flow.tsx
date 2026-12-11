@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import {
   RpcError,
+  friendlyError,
   DEFAULT_MAX_AGE,
   ageOn,
   completeOnboarding,
@@ -52,9 +53,8 @@ function friendly(e: unknown): string {
     if (e.hint === "unavailable") return copy.handle.problems.unavailable;
     if (e.hint === "invalid_handle") return copy.handle.rules;
     if (e.hint === "too_soon") return copy.handle.me.tooSoon;
-    return e.message;
   }
-  return e instanceof Error ? e.message : c.loadFailed;
+  return friendlyError(e, c.loadFailed);
 }
 
 export function OnboardingFlow() {

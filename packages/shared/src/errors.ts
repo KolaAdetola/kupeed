@@ -24,6 +24,7 @@ export function friendlyError(e: unknown, fallback: string = copy.errors.generic
     return copy.errors.notAllowed;
   }
   if (err.hint === 'match_cap') return copy.errors.matchCap;
+  if (err.hint === 'duplicate_photo') return copy.onboarding.photos.duplicate;
   if ((code === 'P0001' || code === 'P0002') && message) return message;
   return fallback;
 }
