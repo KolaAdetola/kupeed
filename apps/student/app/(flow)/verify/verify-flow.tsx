@@ -134,7 +134,7 @@ export function VerifyFlow() {
       <div className="flex flex-col items-center gap-5 pt-6 text-center">
         <div className="self-start">{back}</div>
         <div className="flex size-44 items-center justify-center rounded-full bg-sunny-tint">
-          <span className="flex size-28 animate-float items-center justify-center rounded-[36px] bg-sunny text-ink-fixed shadow-[0_6px_0_#e0a92e]">
+          <span className="flex size-28 animate-float items-center justify-center rounded-[36px] bg-sunny text-ink-fixed shadow-[0_6px_0_var(--color-sunny-deep)]">
             <Clock aria-hidden className="size-14" />
           </span>
         </div>

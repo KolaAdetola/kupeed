@@ -12,10 +12,7 @@
     "dev:web": "turbo run dev --filter=web"
   },
   "devDependencies": {
-    "turbo": "^2.11.10"
+    "turbo": "^2.11.14"
   },
-  "packageManager": "pnpm@10.28.0",
-  "dependencies": {
-    "@vercel/analytics": "^2.0.1"
-  }
+  "packageManager": "pnpm@10.28.0"
 }

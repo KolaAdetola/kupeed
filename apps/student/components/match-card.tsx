@@ -190,7 +190,7 @@ export function DecisionBar({
         }}
         whileTap={{ scale: 0.86 }}
         transition={{ duration: 0.1 }}
-        className="flex size-16 items-center justify-center rounded-full bg-card text-indigo shadow-[inset_0_0_0_2.5px_#2d2a6e,0_4px_0_#2d2a6e] active:translate-y-1 disabled:opacity-60 dark:text-ink"
+        className="flex size-16 items-center justify-center rounded-full bg-card text-indigo shadow-[inset_0_0_0_2.5px_var(--color-indigo),0_4px_0_var(--color-indigo)] active:translate-y-1 disabled:opacity-60 dark:text-ink"
       >
         <X className="size-7" />
       </motion.button>

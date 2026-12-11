@@ -1,6 +1,9 @@
 import { WifiOff } from "lucide-react";
+import { copy } from "@campus/shared";
 
-export const metadata = { title: "Offline" };
+const c = copy.offlinePage;
+
+export const metadata = { title: c.title };
 
 export default function OfflinePage() {
   return (
@@ -8,8 +11,8 @@ export default function OfflinePage() {
       <span className="flex size-20 items-center justify-center rounded-3xl bg-sunny text-ink-fixed">
         <WifiOff aria-hidden className="size-10" />
       </span>
-      <h1 className="font-display text-3xl font-bold text-indigo dark:text-ink">No connection right now</h1>
-      <p className="text-muted">Your data took a lecture break. We&rsquo;ll pick up where you left off once you&rsquo;re back online.</p>
+      <h1 className="font-display text-3xl font-bold text-indigo dark:text-ink">{c.heading}</h1>
+      <p className="text-muted">{c.body}</p>
     </main>
   );
 }

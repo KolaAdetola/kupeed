@@ -4,7 +4,7 @@ import { useState, type ReactNode } from "react";
 import {
   MIN_PHOTOS,
   countedPhotos,
-  RpcError,
+  friendlyError,
   copy,
   saveBasics,
   saveInterests,
@@ -60,8 +60,9 @@ function SectionSheet({
     try {
       await onSave();
     } catch (e) {
-      // The database's own messages are written for students (for example "Pick up to 8 stickers").
-      setError(e instanceof RpcError && e.message ? e.message : c.saveFailed);
+      // The database's own messages (P0001/P0002) are written for students, for example "Pick up to 8 stickers".
+      // Anything else (a constraint or permission error) becomes the calm fallback, never raw text.
+      setError(friendlyError(e, c.saveFailed));
       setBusy(false);
     }
   }
